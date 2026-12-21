@@ -34,3 +34,8 @@ supabase/.branches/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Kunci aplikasi Flutter
+app_pelanggan/config.json
+**/config.json
+!**/config.example.json

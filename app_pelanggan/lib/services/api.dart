@@ -1,0 +1,136 @@
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../config.dart';
+
+SupabaseClient get supabase => Supabase.instance.client;
+
+/// Titik peta -> format PostGIS yang diterima Supabase.
+String keGeo(LatLng p) => 'SRID=4326;POINT(${p.longitude} ${p.latitude})';
+
+class Layanan {
+  final String kode;
+  final String nama;
+  Layanan(this.kode, this.nama);
+}
+
+class PerkiraanTarif {
+  final double jarakKm;
+  final int tarif;
+  PerkiraanTarif(this.jarakKm, this.tarif);
+}
+
+class Api {
+  // ---------- Login ----------
+  static bool _googleSiap = false;
+
+  static Future<void> masukDenganGoogle() async {
+    final google = GoogleSignIn.instance;
+    if (!_googleSiap) {
+      await google.initialize(serverClientId: AppConfig.googleWebClientId);
+      _googleSiap = true;
+    }
+    final akun = await google.authenticate(); // melempar error bila dibatalkan
+    final idToken = akun.authentication.idToken;
+    if (idToken == null) {
+      throw const AuthException('Token Google tidak ditemukan.');
+    }
+    final izin = await akun.authorizationClient
+        .authorizationForScopes(const ['email', 'profile']);
+    await supabase.auth.signInWithIdToken(
+      provider: OAuthProvider.google,
+      idToken: idToken,
+      accessToken: izin?.accessToken,
+    );
+  }
+
+  static Future<void> keluar() async {
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {}
+    await supabase.auth.signOut();
+  }
+
+  // ---------- Profil ----------
+  static Future<Map<String, dynamic>?> profilSaya() async {
+    final uid = supabase.auth.currentUser?.id;
+    if (uid == null) return null;
+    return await supabase.from('profiles').select().eq('id', uid).maybeSingle();
+  }
+
+  static Future<void> simpanProfil({required String nama, required String noHp}) async {
+    final uid = supabase.auth.currentUser!.id;
+    await supabase.from('profiles').update({'nama': nama, 'no_hp': noHp}).eq('id', uid);
+  }
+
+  // ---------- Layanan & tarif ----------
+  static Future<List<Layanan>> daftarLayanan() async {
+    final rows = await supabase.from('layanan').select('kode, nama').eq('aktif', true);
+    return [for (final r in rows) Layanan(r['kode'] as String, r['nama'] as String)];
+  }
+
+  static Future<PerkiraanTarif?> hitungTarif(String layanan, LatLng jemput, LatLng tujuan) async {
+    final res = await supabase.rpc('hitung_tarif', params: {
+      'p_layanan': layanan,
+      'p_jemput': keGeo(jemput),
+      'p_tujuan': keGeo(tujuan),
+    });
+    if (res is List && res.isNotEmpty) {
+      final r = res.first as Map<String, dynamic>;
+      return PerkiraanTarif((r['jarak_km'] as num).toDouble(), (r['tarif'] as num).toInt());
+    }
+    return null;
+  }
+
+  // ---------- Order ----------
+  static Future<String> buatOrder({
+    required String layanan,
+    required LatLng jemput,
+    required String alamatJemput,
+    LatLng? tujuan,
+    String? alamatTujuan,
+    String? catatan,
+    PerkiraanTarif? perkiraan,
+  }) async {
+    final row = await supabase
+        .from('orders')
+        .insert({
+          'pelanggan_id': supabase.auth.currentUser!.id,
+          'layanan': layanan,
+          'titik_jemput': keGeo(jemput),
+          'alamat_jemput': alamatJemput,
+          if (tujuan != null) 'titik_tujuan': keGeo(tujuan),
+          'alamat_tujuan': alamatTujuan,
+          'catatan': catatan,
+          'jarak_km': perkiraan?.jarakKm,
+          'tarif': perkiraan?.tarif,
+        })
+        .select('id')
+        .single();
+    return row['id'] as String;
+  }
+
+  /// Status order secara langsung (realtime).
+  static Stream<Map<String, dynamic>?> pantauOrder(String id) {
+    return supabase
+        .from('orders')
+        .stream(primaryKey: ['id'])
+        .eq('id', id)
+        .map((rows) => rows.isEmpty ? null : rows.first);
+  }
+
+  static Future<void> batalkanOrder(String id) async {
+    await supabase.from('orders').update({'status': 'batal'}).eq('id', id);
+  }
+
+  static Future<List<Map<String, dynamic>>> riwayatOrder() async {
+    final uid = supabase.auth.currentUser!.id;
+    return await supabase
+        .from('orders')
+        .select('id, layanan, status, tarif, alamat_jemput, alamat_tujuan, dibuat_at')
+        .eq('pelanggan_id', uid)
+        .order('dibuat_at', ascending: false)
+        .limit(30);
+  }
+}

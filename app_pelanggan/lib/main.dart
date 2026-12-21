@@ -1,0 +1,74 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'config.dart';
+import 'theme.dart';
+import 'services/api.dart';
+import 'pages/login_page.dart';
+import 'pages/home_page.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  if (AppConfig.supabaseUrl.isEmpty || AppConfig.supabaseKey.isEmpty) {
+    runApp(const _ConfigBelumDiisi());
+    return;
+  }
+
+  await Supabase.initialize(
+    url: AppConfig.supabaseUrl,
+    publishableKey: AppConfig.supabaseKey,
+  );
+  runApp(const JasaSuruhNagiApp());
+}
+
+class JasaSuruhNagiApp extends StatelessWidget {
+  const JasaSuruhNagiApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Jasa Suruh Nagi',
+      debugShowCheckedModeBanner: false,
+      theme: buatTema(),
+      home: const AuthGate(),
+    );
+  }
+}
+
+/// Menampilkan Login atau Beranda sesuai status masuk.
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<AuthState>(
+      stream: supabase.auth.onAuthStateChange,
+      builder: (context, _) {
+        final session = supabase.auth.currentSession;
+        return session == null ? const LoginPage() : const HomePage();
+      },
+    );
+  }
+}
+
+class _ConfigBelumDiisi extends StatelessWidget {
+  const _ConfigBelumDiisi();
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      home: Scaffold(
+        body: Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(
+            child: Text(
+              'config.json belum diisi.\n\nJalankan:\nflutter run --dart-define-from-file=config.json',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
