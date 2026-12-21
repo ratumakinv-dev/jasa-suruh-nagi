@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -30,6 +32,9 @@ class _PesanPageState extends State<PesanPage> {
   final _patokanTujuan = TextEditingController();
   final _catatan = TextEditingController();
 
+  List<LatLng> _motor = [];
+  Timer? _tunda;
+
   PerkiraanTarif? _tarif;
   bool _hitung = false;
   bool _kirim = false;
@@ -53,6 +58,26 @@ class _PesanPageState extends State<PesanPage> {
   void initState() {
     super.initState();
     _keLokasiSaya(diam: true);
+    _cariMotor();
+  }
+
+  @override
+  void dispose() {
+    _tunda?.cancel();
+    super.dispose();
+  }
+
+  /// Motor mitra aktif di sekitar tengah peta (diperbarui setelah peta berhenti digeser).
+  void _jadwalCariMotor() {
+    _tunda?.cancel();
+    _tunda = Timer(const Duration(milliseconds: 800), _cariMotor);
+  }
+
+  Future<void> _cariMotor() async {
+    try {
+      final m = await Api.mitraSekitar(_tengah);
+      if (mounted) setState(() => _motor = m);
+    } catch (_) {}
   }
 
   Future<void> _keLokasiSaya({bool diam = false}) async {
@@ -73,6 +98,7 @@ class _PesanPageState extends State<PesanPage> {
       final p = LatLng(pos.latitude, pos.longitude);
       _peta.move(p, 17);
       setState(() => _tengah = p);
+      _cariMotor();
     } catch (_) {
       if (!diam) _pesan('Lokasi belum didapat. Geser peta secara manual.');
     }
@@ -167,13 +193,28 @@ class _PesanPageState extends State<PesanPage> {
           options: MapOptions(
             initialCenter: _tengah,
             initialZoom: 15,
-            onPositionChanged: (camera, _) => _tengah = camera.center,
+            onPositionChanged: (camera, _) {
+              _tengah = camera.center;
+              _jadwalCariMotor();
+            },
           ),
           children: [
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'id.jasasuruhnagi.pelanggan',
             ),
+            MarkerLayer(markers: [
+              for (final m in _motor)
+                Marker(
+                  point: m,
+                  width: 34,
+                  height: 34,
+                  child: Container(
+                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                    child: const Icon(Icons.two_wheeler, color: Warna.laut, size: 24),
+                  ),
+                ),
+            ]),
             if (_jemput != null && _langkah == 1)
               MarkerLayer(markers: [
                 Marker(
@@ -226,6 +267,13 @@ class _PesanPageState extends State<PesanPage> {
                       style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
                   const Text('Geser peta sampai pin tepat di lokasi.'),
+                  if (_langkah == 0)
+                    Text(
+                      _motor.isEmpty
+                          ? 'Belum ada mitra aktif di sekitar sini.'
+                          : '${_motor.length} mitra aktif di sekitar Anda.',
+                      style: const TextStyle(color: Warna.laut, fontWeight: FontWeight.w600),
+                    ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: patokan,

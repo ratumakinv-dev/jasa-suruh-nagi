@@ -36,6 +36,8 @@ export type Order = {
   pelanggan_hp: string | null;
   mitra_nama: string | null;
   mitra_hp: string | null;
+  ditawarkan_ke: string | null;
+  jumlah_tawaran: number;
 };
 
 export type Mitra = {

@@ -21,6 +21,22 @@ class PerkiraanTarif {
   PerkiraanTarif(this.jarakKm, this.tarif);
 }
 
+class InfoMitra {
+  final String nama;
+  final String? noHp;
+  final String kendaraan;
+  final String? plat;
+  final LatLng? posisi;
+  InfoMitra.dari(Map<String, dynamic> r)
+      : nama = r['nama'] as String,
+        noHp = r['no_hp'] as String?,
+        kendaraan = (r['kendaraan'] as String?) ?? 'motor',
+        plat = r['plat'] as String?,
+        posisi = r['lat'] == null
+            ? null
+            : LatLng((r['lat'] as num).toDouble(), (r['lng'] as num).toDouble());
+}
+
 class Api {
   // ---------- Login ----------
   static bool _googleSiap = false;
@@ -118,6 +134,29 @@ class Api {
         .stream(primaryKey: ['id'])
         .eq('id', id)
         .map((rows) => rows.isEmpty ? null : rows.first);
+  }
+
+  // ---------- Tahap 2: mitra ----------
+  /// Posisi perkiraan mitra aktif di sekitar titik (tanpa identitas).
+  static Future<List<LatLng>> mitraSekitar(LatLng p) async {
+    final rows = await supabase.rpc('mitra_sekitar', params: {
+      'p_lat': p.latitude,
+      'p_lng': p.longitude,
+    }) as List;
+    return [
+      for (final r in rows)
+        LatLng((r['lat'] as num).toDouble(), (r['lng'] as num).toDouble()),
+    ];
+  }
+
+  /// Dorong pencarian mitra berikutnya bila tawaran sebelumnya habis waktu.
+  static Future<void> cekTawaran(String orderId) =>
+      supabase.rpc('cek_tawaran', params: {'p_order': orderId});
+
+  static Future<InfoMitra?> infoMitra(String orderId) async {
+    final rows = await supabase.rpc('info_mitra_order', params: {'p_order': orderId}) as List;
+    if (rows.isEmpty) return null;
+    return InfoMitra.dari(rows.first as Map<String, dynamic>);
   }
 
   static Future<void> batalkanOrder(String id) async {

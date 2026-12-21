@@ -1,0 +1,125 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'config.dart';
+import 'theme.dart';
+import 'services/api.dart';
+import 'pages/login_page.dart';
+import 'pages/daftar_page.dart';
+import 'pages/beranda_page.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (AppConfig.supabaseUrl.isEmpty || AppConfig.supabaseKey.isEmpty) {
+    runApp(const MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Text('config.json belum diisi.\nflutter run --dart-define-from-file=config.json',
+              textAlign: TextAlign.center),
+        ),
+      ),
+    ));
+    return;
+  }
+  await Supabase.initialize(url: AppConfig.supabaseUrl, publishableKey: AppConfig.supabaseKey);
+  runApp(const MitraApp());
+}
+
+class MitraApp extends StatelessWidget {
+  const MitraApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Jasa Suruh Nagi Mitra',
+      debugShowCheckedModeBanner: false,
+      theme: buatTema(),
+      home: StreamBuilder<AuthState>(
+        stream: supabase.auth.onAuthStateChange,
+        builder: (context, _) =>
+            supabase.auth.currentSession == null ? const LoginPage() : const GerbangMitra(),
+      ),
+    );
+  }
+}
+
+/// Sudah login: arahkan ke Daftar / Menunggu verifikasi / Beranda.
+class GerbangMitra extends StatefulWidget {
+  const GerbangMitra({super.key});
+
+  @override
+  State<GerbangMitra> createState() => _GerbangMitraState();
+}
+
+class _GerbangMitraState extends State<GerbangMitra> {
+  late Future<DataMitra?> _mitra = Api.mitraSaya();
+
+  void _muatUlang() => setState(() => _mitra = Api.mitraSaya());
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<DataMitra?>(
+      future: _mitra,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        if (snap.hasError) {
+          return _Pesan(
+            judul: 'Tidak bisa memuat data',
+            isi: '${snap.error}',
+            onCobaLagi: _muatUlang,
+          );
+        }
+        final m = snap.data;
+        if (m == null) return DaftarPage(onSelesai: _muatUlang);
+        if (m.statusVerifikasi == 'menunggu') {
+          return _Pesan(
+            judul: 'Menunggu verifikasi',
+            isi: 'Pendaftaran Anda sudah diterima. Admin akan memeriksa data Anda. '
+                'Tekan "Periksa lagi" setelah dihubungi admin.',
+            onCobaLagi: _muatUlang,
+          );
+        }
+        if (m.statusVerifikasi == 'ditolak') {
+          return _Pesan(
+            judul: 'Pendaftaran ditolak',
+            isi: 'Silakan hubungi admin Jasa Suruh Nagi untuk informasi lebih lanjut.',
+            onCobaLagi: _muatUlang,
+          );
+        }
+        return BerandaPage(awal: m);
+      },
+    );
+  }
+}
+
+class _Pesan extends StatelessWidget {
+  final String judul;
+  final String isi;
+  final VoidCallback onCobaLagi;
+  const _Pesan({required this.judul, required this.isi, required this.onCobaLagi});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Jasa Suruh Nagi Mitra')),
+      body: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.hourglass_top, size: 64, color: Warna.laut),
+            const SizedBox(height: 16),
+            Text(judul, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text(isi, textAlign: TextAlign.center),
+            const SizedBox(height: 24),
+            FilledButton(onPressed: onCobaLagi, child: const Text('Periksa lagi')),
+            TextButton(onPressed: Api.keluar, child: const Text('Keluar')),
+          ],
+        ),
+      ),
+    );
+  }
+}

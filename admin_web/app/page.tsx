@@ -168,6 +168,15 @@ function KartuOrder({ o, mitra, onUbah }: { o: Order; mitra: Mitra[]; onUbah: ()
         </span>
       </div>
       {o.catatan && <div className="catatan">{o.catatan}</div>}
+      {o.status === "menunggu" && (
+        <div className="redup">
+          {o.ditawarkan_ke
+            ? `⏳ Sedang ditawarkan ke ${o.ditawarkan_ke}`
+            : o.jumlah_tawaran > 0
+              ? `⚠️ Sudah ditawarkan ke ${o.jumlah_tawaran} mitra, belum ada yang menerima — tugaskan manual`
+              : "⚠️ Tidak ada mitra aktif di sekitar — tugaskan manual"}
+        </div>
+      )}
 
       {o.status !== "selesai" && o.status !== "batal" && (
         <div className="aksi">

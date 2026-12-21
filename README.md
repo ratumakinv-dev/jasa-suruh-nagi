@@ -8,7 +8,7 @@ Aplikasi jasa ojek, antar barang, titip beli, dan "suruh" serba bisa untuk Kabup
 JASA SURUH NAGI/
 ├── docs/            PRD dan catatan desain
 ├── app_pelanggan/   Aplikasi Flutter untuk pelanggan
-├── app_mitra/       Aplikasi Flutter untuk mitra/driver
+├── app_mitra/       Aplikasi Flutter untuk mitra/driver (Tahap 2)
 ├── admin_web/       Dashboard admin & Pemda (Next.js)
 └── supabase/        Skema database, migrasi, aturan akses (RLS)
 ```
@@ -26,14 +26,19 @@ JASA SURUH NAGI/
 
 ## Tahapan
 
-1. **MVP gratis** – pesan, admin teruskan order manual, tunai, uji coba Larantuka kota.
-2. **Otomatis** – order ke mitra terdekat, pelacakan live, rating, notifikasi.
+1. **MVP gratis** ✅ – pesan, admin teruskan order manual, tunai, uji coba Larantuka kota.
+2. **Otomatis** 🚧 – order ditawarkan ke mitra terdekat (30 detik/mitra), aplikasi mitra,
+   motor terdekat & posisi mitra live di aplikasi pelanggan. Berikutnya: notifikasi push, rating.
 3. **Siap Pemda** – dashboard statistik per kecamatan, UMKM, QRIS, paket berbayar.
 
 ## Dokumen
 
 - PRD: `docs/PRD.md` (versi online: https://claude.ai/artifact/NnPQiv1JE23VS7KFGJMHEK)
 - Whiteboard peta sistem & roadmap: https://claude.ai/artifact/WDmah4iA9gSxkMD66FBhHq
+
+## Urutan migrasi database
+
+Jalankan berurutan di Supabase SQL Editor: `0001` → `0002` → `0003` → `0004` → `0005`.
 
 ## Repo
 

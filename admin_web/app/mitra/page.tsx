@@ -11,6 +11,7 @@ export default function HalamanMitra() {
     const { data, error } = await sb()
       .from("mitra_admin")
       .select("profile_id, nama, no_hp, kendaraan, plat, status_verifikasi, aktif, updated_at")
+      .order("status_verifikasi")
       .order("nama");
     if (error) setError(error.message);
     else setList((data ?? []) as Mitra[]);
@@ -32,6 +33,12 @@ export default function HalamanMitra() {
         <h1>Mitra</h1>
         <span className="redup">{list.filter((m) => m.aktif).length} aktif dari {list.length}</span>
       </div>
+      {list.some((m) => m.status_verifikasi === "menunggu") && (
+        <div className="kartu" style={{ marginBottom: 12, borderLeft: "4px solid var(--tenun)" }}>
+          <strong>{list.filter((m) => m.status_verifikasi === "menunggu").length} pendaftar menunggu verifikasi.</strong>{" "}
+          Periksa data & hubungi lewat WA, lalu ubah kolom Verifikasi menjadi <em>Disetujui</em>.
+        </div>
+      )}
       <TambahMitra onSelesai={muat} />
       {error && <p className="galat">{error}</p>}
       <table style={{ marginTop: 16 }}>

@@ -1,0 +1,200 @@
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../config.dart';
+
+SupabaseClient get supabase => Supabase.instance.client;
+String get uid => supabase.auth.currentUser!.id;
+
+/// Data mitra milik pengguna yang login (null = belum mendaftar).
+class DataMitra {
+  final String kendaraan;
+  final String? plat;
+  final String statusVerifikasi; // menunggu | disetujui | ditolak
+  final bool aktif;
+  DataMitra(this.kendaraan, this.plat, this.statusVerifikasi, this.aktif);
+}
+
+class Tawaran {
+  final int id;
+  final String orderId;
+  final String layanan;
+  final String? alamatJemput;
+  final String? alamatTujuan;
+  final String? catatan;
+  final int? tarif;
+  final double? jarakKm;
+  final double jemputLat, jemputLng;
+  final double? tujuanLat, tujuanLng;
+  final double? jarakKeJemputM;
+  final DateTime kedaluwarsa;
+
+  Tawaran.dari(Map<String, dynamic> r)
+      : id = (r['tawaran_id'] as num).toInt(),
+        orderId = r['order_id'] as String,
+        layanan = r['layanan'] as String,
+        alamatJemput = r['alamat_jemput'] as String?,
+        alamatTujuan = r['alamat_tujuan'] as String?,
+        catatan = r['catatan'] as String?,
+        tarif = (r['tarif'] as num?)?.toInt(),
+        jarakKm = (r['jarak_km'] as num?)?.toDouble(),
+        jemputLat = (r['jemput_lat'] as num).toDouble(),
+        jemputLng = (r['jemput_lng'] as num).toDouble(),
+        tujuanLat = (r['tujuan_lat'] as num?)?.toDouble(),
+        tujuanLng = (r['tujuan_lng'] as num?)?.toDouble(),
+        jarakKeJemputM = (r['jarak_ke_jemput_m'] as num?)?.toDouble(),
+        kedaluwarsa = DateTime.parse(r['kedaluwarsa_at'] as String).toLocal();
+}
+
+class OrderAktif {
+  final String id;
+  final String layanan;
+  final String status;
+  final String? alamatJemput;
+  final String? alamatTujuan;
+  final String? catatan;
+  final int? tarif;
+  final double jemputLat, jemputLng;
+  final double? tujuanLat, tujuanLng;
+  final String pelangganNama;
+  final String? pelangganHp;
+
+  OrderAktif.dari(Map<String, dynamic> r)
+      : id = r['order_id'] as String,
+        layanan = r['layanan'] as String,
+        status = r['status'] as String,
+        alamatJemput = r['alamat_jemput'] as String?,
+        alamatTujuan = r['alamat_tujuan'] as String?,
+        catatan = r['catatan'] as String?,
+        tarif = (r['tarif'] as num?)?.toInt(),
+        jemputLat = (r['jemput_lat'] as num).toDouble(),
+        jemputLng = (r['jemput_lng'] as num).toDouble(),
+        tujuanLat = (r['tujuan_lat'] as num?)?.toDouble(),
+        tujuanLng = (r['tujuan_lng'] as num?)?.toDouble(),
+        pelangganNama = r['pelanggan_nama'] as String,
+        pelangganHp = r['pelanggan_hp'] as String?;
+}
+
+class Api {
+  // ---------- Login ----------
+  static bool _googleSiap = false;
+
+  static Future<void> masukDenganGoogle() async {
+    final google = GoogleSignIn.instance;
+    if (!_googleSiap) {
+      await google.initialize(serverClientId: AppConfig.googleWebClientId);
+      _googleSiap = true;
+    }
+    final akun = await google.authenticate();
+    final idToken = akun.authentication.idToken;
+    if (idToken == null) throw const AuthException('Token Google tidak ditemukan.');
+    final izin = await akun.authorizationClient.authorizationForScopes(const ['email', 'profile']);
+    await supabase.auth.signInWithIdToken(
+      provider: OAuthProvider.google,
+      idToken: idToken,
+      accessToken: izin?.accessToken,
+    );
+  }
+
+  static Future<void> keluar() async {
+    try {
+      await setAktif(false);
+    } catch (_) {}
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {}
+    await supabase.auth.signOut();
+  }
+
+  // ---------- Profil & pendaftaran ----------
+  static Future<Map<String, dynamic>?> profilSaya() =>
+      supabase.from('profiles').select('nama, no_hp').eq('id', uid).maybeSingle();
+
+  static Future<DataMitra?> mitraSaya() async {
+    final r = await supabase
+        .from('mitra')
+        .select('kendaraan, plat, status_verifikasi, aktif')
+        .eq('profile_id', uid)
+        .maybeSingle();
+    if (r == null) return null;
+    return DataMitra(r['kendaraan'] as String, r['plat'] as String?,
+        r['status_verifikasi'] as String, r['aktif'] as bool);
+  }
+
+  static Future<void> daftar({
+    required String nama,
+    required String noHp,
+    required String kendaraan,
+    required String plat,
+  }) async {
+    await supabase.from('profiles').update({'nama': nama, 'no_hp': noHp}).eq('id', uid);
+    await supabase.from('mitra').insert({
+      'profile_id': uid,
+      'kendaraan': kendaraan,
+      'plat': plat,
+    });
+  }
+
+  static Future<void> setAktif(bool aktif) =>
+      supabase.from('mitra').update({'aktif': aktif}).eq('profile_id', uid);
+
+  static Future<void> kirimLokasi(double lat, double lng) =>
+      supabase.rpc('update_lokasi', params: {'p_lat': lat, 'p_lng': lng});
+
+  // ---------- Tawaran & order ----------
+  static Future<List<Tawaran>> tawaranSaya() async {
+    final rows = await supabase.rpc('tawaran_saya') as List;
+    return [for (final r in rows) Tawaran.dari(r as Map<String, dynamic>)];
+  }
+
+  static Future<void> terima(int tawaranId) =>
+      supabase.rpc('terima_tawaran', params: {'p_tawaran': tawaranId});
+
+  static Future<void> tolak(int tawaranId) =>
+      supabase.rpc('tolak_tawaran', params: {'p_tawaran': tawaranId});
+
+  static Future<List<OrderAktif>> orderAktif() async {
+    final rows = await supabase.rpc('order_aktif_mitra') as List;
+    return [for (final r in rows) OrderAktif.dari(r as Map<String, dynamic>)];
+  }
+
+  static Future<void> ubahStatus(String orderId, String status) =>
+      supabase.rpc('ubah_status_mitra', params: {'p_order': orderId, 'p_status': status});
+
+  static Future<List<Map<String, dynamic>>> riwayat() => supabase
+      .from('orders')
+      .select('id, layanan, status, tarif, alamat_jemput, alamat_tujuan, dibuat_at, selesai_at')
+      .eq('mitra_id', uid)
+      .inFilter('status', ['selesai', 'batal'])
+      .order('dibuat_at', ascending: false)
+      .limit(50);
+
+  /// Dengarkan perubahan tawaran & order milik mitra ini.
+  static RealtimeChannel dengarkan(void Function() onUbah) {
+    return supabase
+        .channel('mitra-$uid')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'order_tawaran',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'mitra_id',
+            value: uid,
+          ),
+          callback: (_) => onUbah(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'orders',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'mitra_id',
+            value: uid,
+          ),
+          callback: (_) => onUbah(),
+        )
+        .subscribe();
+  }
+}
