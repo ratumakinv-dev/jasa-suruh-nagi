@@ -44,11 +44,13 @@ class _DaftarPageState extends State<DaftarPage> {
         kendaraan: _kendaraan,
         plat: _plat.text.trim().toUpperCase(),
       );
-      widget.onSelesai();
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal mendaftar: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal mendaftar: $e')));
+      }
     } finally {
+      // Selalu periksa ulang: bila data sudah tersimpan, layar pindah ke "Menunggu verifikasi".
+      widget.onSelesai();
       if (mounted) setState(() => _kirim = false);
     }
   }

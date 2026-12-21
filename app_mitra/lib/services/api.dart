@@ -128,11 +128,12 @@ class Api {
     required String plat,
   }) async {
     await supabase.from('profiles').update({'nama': nama, 'no_hp': noHp}).eq('id', uid);
-    await supabase.from('mitra').insert({
+    // upsert: aman bila tombol Daftar ditekan lebih dari sekali
+    await supabase.from('mitra').upsert({
       'profile_id': uid,
       'kendaraan': kendaraan,
       'plat': plat,
-    });
+    }, onConflict: 'profile_id');
   }
 
   static Future<void> setAktif(bool aktif) =>
