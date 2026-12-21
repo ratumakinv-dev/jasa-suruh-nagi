@@ -33,7 +33,9 @@ if ($isi -notmatch "ACCESS_FINE_LOCATION") {
     <application
 "@
   $isi = $isi -replace "    <application", $izin
-  Set-Content $manifest $isi -Encoding UTF8
+  $isi = $isi -replace 'android:label="app_pelanggan"', 'android:label="Jasa Suruh Nagi"'
+  # Tulis UTF-8 tanpa BOM (Set-Content -Encoding UTF8 menambah BOM di PowerShell 5)
+  [System.IO.File]::WriteAllText((Resolve-Path $manifest), $isi, (New-Object System.Text.UTF8Encoding $false))
 }
 
 Write-Host "4/4 Menyiapkan config.json..."
