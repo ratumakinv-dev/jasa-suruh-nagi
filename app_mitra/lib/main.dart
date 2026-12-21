@@ -1,7 +1,9 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
+import 'firebase_options.dart';
 import 'theme.dart';
 import 'services/api.dart';
 import 'pages/login_page.dart';
@@ -10,6 +12,11 @@ import 'pages/beranda_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  } catch (_) {
+    // tanpa Firebase: aplikasi tetap jalan, hanya tanpa notifikasi push
+  }
   if (AppConfig.supabaseUrl.isEmpty || AppConfig.supabaseKey.isEmpty) {
     runApp(const MaterialApp(
       home: Scaffold(

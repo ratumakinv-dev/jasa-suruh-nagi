@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api.dart';
 import '../services/lokasi.dart';
+import '../services/notif.dart';
 import '../theme.dart';
 import '../util.dart';
 import 'riwayat_page.dart';
@@ -29,6 +30,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
   int _selesaiHariIni = 0;
 
   RealtimeChannel? _channel;
+  StreamSubscription<dynamic>? _subNotif;
   Timer? _poll;
   Timer? _detik;
   final _bunyi = AudioPlayer();
@@ -46,6 +48,9 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
       if (_tawaran.isNotEmpty && mounted) setState(() {}); // hitung mundur
     });
     if (_aktif) LayananLokasi.mulai();
+    Notif.mulai();
+    _subNotif = Notif.pesanMasuk.listen((_) => _muat());
+    Notif.saatDiketuk((_) => _muat());
     _muat();
     _muatPendapatan();
   }
@@ -54,6 +59,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     if (_channel != null) supabase.removeChannel(_channel!);
+    _subNotif?.cancel();
     _poll?.cancel();
     _detik?.cancel();
     _bunyi.dispose();

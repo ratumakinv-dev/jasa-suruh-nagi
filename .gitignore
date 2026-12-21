@@ -39,3 +39,7 @@ Thumbs.db
 app_pelanggan/config.json
 **/config.json
 !**/config.example.json
+
+# Firebase (dibuat oleh flutterfire configure)
+**/firebase_options.dart
+**/firebase.json

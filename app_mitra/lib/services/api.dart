@@ -2,6 +2,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
+import 'notif.dart';
 
 SupabaseClient get supabase => Supabase.instance.client;
 String get uid => supabase.auth.currentUser!.id;
@@ -97,6 +98,7 @@ class Api {
   }
 
   static Future<void> keluar() async {
+    await Notif.berhenti();
     try {
       await setAktif(false);
     } catch (_) {}

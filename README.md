@@ -38,7 +38,8 @@ JASA SURUH NAGI/
 
 ## Urutan migrasi database
 
-Jalankan berurutan di Supabase SQL Editor: `0001` → `0002` → `0003` → `0004` → `0005`.
+Jalankan berurutan di Supabase SQL Editor: `0001` → `0002` → … → `0007`.
+Notifikasi push: lihat `docs/SETUP-NOTIFIKASI.md`.
 
 ## Repo
 

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../services/api.dart';
+import '../services/notif.dart';
 import '../theme.dart';
 import 'pesan_page.dart';
 import 'profil_page.dart';
 import 'riwayat_page.dart';
+import 'status_page.dart';
 
 /// Ikon & keterangan tiap layanan. Kode harus sama dengan tabel `layanan`.
 const _tampilan = {
@@ -30,6 +32,12 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _layanan = Api.daftarLayanan();
     _cekProfil();
+    Notif.mulai();
+    Notif.saatDiketuk((data) {
+      final id = data['order_id'] as String?;
+      if (id == null || !mounted) return;
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => StatusPage(orderId: id)));
+    });
   }
 
   /// Minta nomor HP kalau belum ada.

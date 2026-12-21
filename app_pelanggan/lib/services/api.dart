@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
+import 'notif.dart';
 
 SupabaseClient get supabase => Supabase.instance.client;
 
@@ -62,6 +63,7 @@ class Api {
   }
 
   static Future<void> keluar() async {
+    await Notif.berhenti();
     try {
       await GoogleSignIn.instance.signOut();
     } catch (_) {}
