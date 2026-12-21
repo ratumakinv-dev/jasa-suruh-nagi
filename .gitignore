@@ -1,0 +1,36 @@
+# Rahasia & konfigurasi lokal
+.env
+.env.*
+!.env.example
+**/google-services.json
+**/key.properties
+*.jks
+*.keystore
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+.packages
+
+# Android
+.gradle/
+local.properties
+*.apk
+*.aab
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+
+# Supabase
+supabase/.temp/
+supabase/.branches/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
