@@ -8,6 +8,7 @@ import 'theme.dart';
 import 'services/api.dart';
 import 'pages/login_page.dart';
 import 'pages/home_page.dart';
+import 'pages/splash_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,7 +39,7 @@ class JasaSuruhNagiApp extends StatelessWidget {
       title: 'Jasa Suruh Nagi',
       debugShowCheckedModeBanner: false,
       theme: buatTema(),
-      home: const AuthGate(),
+      home: const SplashPage(lanjut: AuthGate()),
     );
   }
 }

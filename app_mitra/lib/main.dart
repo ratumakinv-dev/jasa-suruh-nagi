@@ -9,6 +9,7 @@ import 'services/api.dart';
 import 'pages/login_page.dart';
 import 'pages/daftar_page.dart';
 import 'pages/beranda_page.dart';
+import 'pages/splash_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,11 +42,20 @@ class MitraApp extends StatelessWidget {
       title: 'Jasa Suruh Nagi Mitra',
       debugShowCheckedModeBanner: false,
       theme: buatTema(),
-      home: StreamBuilder<AuthState>(
-        stream: supabase.auth.onAuthStateChange,
-        builder: (context, _) =>
-            supabase.auth.currentSession == null ? const LoginPage() : const GerbangMitra(),
-      ),
+      home: const SplashPage(lanjut: AuthGateMitra()),
+    );
+  }
+}
+
+class AuthGateMitra extends StatelessWidget {
+  const AuthGateMitra({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<AuthState>(
+      stream: supabase.auth.onAuthStateChange,
+      builder: (context, _) =>
+          supabase.auth.currentSession == null ? const LoginPage() : const GerbangMitra(),
     );
   }
 }
