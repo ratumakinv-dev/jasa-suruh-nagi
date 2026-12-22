@@ -101,7 +101,9 @@ async function kirimSatu(sa: ServiceAccount, akses: string, token: string, p: Pe
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Gunakan POST", { status: 405 });
-  if (req.headers.get("x-notif-secret") !== Deno.env.get("NOTIF_SECRET")) {
+  const rahasia = Deno.env.get("NOTIF_SECRET");
+  if (!rahasia) return new Response("NOTIF_SECRET belum diatur", { status: 500 });
+  if (req.headers.get("x-notif-secret") !== rahasia) {
     return new Response("Tidak diizinkan", { status: 401 });
   }
   const saJson = Deno.env.get("FCM_SERVICE_ACCOUNT");
