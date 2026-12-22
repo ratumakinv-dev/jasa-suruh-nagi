@@ -42,7 +42,7 @@ class MitraApp extends StatelessWidget {
       title: 'Jasa Suruh Nagi Mitra',
       debugShowCheckedModeBanner: false,
       theme: buatTema(),
-      home: const SplashPage(lanjut: AuthGateMitra()),
+      home: const SplashPage(lanjut: AuthGateMitra(), slogan: 'Mitra — terima order di sekitar Anda.'),
     );
   }
 }

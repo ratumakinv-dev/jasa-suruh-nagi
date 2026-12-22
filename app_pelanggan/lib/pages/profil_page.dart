@@ -5,7 +5,9 @@ import '../services/api.dart';
 class ProfilPage extends StatefulWidget {
   /// true = dibuka otomatis karena nomor HP belum diisi.
   final bool wajib;
-  const ProfilPage({super.key, this.wajib = false});
+  /// true = tampil sebagai tab di menu bawah (tidak ditutup setelah simpan).
+  final bool diTab;
+  const ProfilPage({super.key, this.wajib = false, this.diTab = false});
 
   @override
   State<ProfilPage> createState() => _ProfilPageState();
@@ -39,7 +41,12 @@ class _ProfilPageState extends State<ProfilPage> {
     setState(() => _simpan = true);
     try {
       await Api.simpanProfil(nama: _nama.text.trim(), noHp: _rapikanHp(_hp.text));
-      if (mounted) Navigator.of(context).pop();
+      if (!mounted) return;
+      if (widget.diTab) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profil disimpan.')));
+      } else {
+        Navigator.of(context).pop();
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -56,7 +63,7 @@ class _ProfilPageState extends State<ProfilPage> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Profil'),
-          automaticallyImplyLeading: !widget.wajib,
+          automaticallyImplyLeading: !widget.wajib && !widget.diTab,
         ),
         body: Form(
           key: _form,

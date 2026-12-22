@@ -1,14 +1,17 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-/// Splash beranimasi: motor JSN melaju mengikuti jalan aspal yang berkelok dan
-/// menyempit ke kejauhan, mengecil lalu hilang di ujung jalan; logo JSN muncul,
-/// kemudian masuk ke [lanjut]. Ketuk layar untuk melewati.
+import '../theme.dart';
+import '../widgets/ui.dart';
+
+/// Splash: motor JSN masuk dari kiri dan berhenti memantul, merek JSN. dan
+/// slogan muncul, lalu motor melaju keluar ke kanan dan masuk ke [lanjut]
+/// (halaman login menurunkan header-nya sendiri). Ketuk untuk melewati.
 class SplashPage extends StatefulWidget {
   final Widget lanjut;
-  const SplashPage({super.key, required this.lanjut});
+  final String slogan;
+  const SplashPage({super.key, required this.lanjut, this.slogan = 'Antar, jemput, titip — semua beres.'});
 
   @override
   State<SplashPage> createState() => _SplashPageState();
@@ -20,12 +23,11 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
   bool _sudahPindah = false;
 
   static const _motor = AssetImage('assets/splash_motor.png');
-  static const _teks = AssetImage('assets/splash_teks.png');
 
   @override
   void initState() {
     super.initState();
-    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 3600))
+    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 3300))
       ..addStatusListener((s) {
         if (s == AnimationStatus.completed) _pindah();
       });
@@ -36,14 +38,12 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
     super.didChangeDependencies();
     if (_mulai) return;
     _mulai = true;
-    // Animasi dimatikan di pengaturan HP: tampilkan logo diam sebentar.
     if (MediaQuery.of(context).disableAnimations) {
-      _c.value = 0.85;
+      _c.value = 0.5;
       Future.delayed(const Duration(milliseconds: 900), _pindah);
       return;
     }
-    Future.wait([precacheImage(_motor, context), precacheImage(_teks, context)])
-        .whenComplete(() {
+    precacheImage(_motor, context).whenComplete(() {
       if (mounted) _c.forward();
     });
   }
@@ -52,9 +52,8 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
     if (_sudahPindah || !mounted) return;
     _sudahPindah = true;
     Navigator.of(context).pushReplacement(PageRouteBuilder(
-      transitionDuration: const Duration(milliseconds: 450),
+      transitionDuration: Duration.zero,
       pageBuilder: (_, __, ___) => widget.lanjut,
-      transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
     ));
   }
 
@@ -71,70 +70,109 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
-          if (_c.isAnimating) _c.animateTo(1, duration: const Duration(milliseconds: 250));
+          if (_c.isAnimating && _c.value < 0.68) _c.value = 0.68; // langsung ke bagian keluar
         },
         child: LayoutBuilder(
-          builder: (context, box) {
-            final geo = _Jalan(Size(box.maxWidth, box.maxHeight));
-            return AnimatedBuilder(
-              animation: _c,
-              builder: (context, _) => _bingkai(geo, _c.value),
-            );
-          },
+          builder: (context, box) => AnimatedBuilder(
+            animation: _c,
+            builder: (context, _) => _bingkai(Size(box.maxWidth, box.maxHeight), _c.value),
+          ),
         ),
       ),
     );
   }
 
-  Widget _bingkai(_Jalan g, double t) {
-    final s = g.size;
+  Widget _bingkai(Size s, double t) {
     double cl(double v) => v.clamp(0.0, 1.0);
+    final lebarMotor = (s.width * 0.62).clamp(200.0, 380.0);
 
-    // Fase: 0–0.74 motor melaju | 0.60–0.80 logo muncul | 0.90–1 semua memudar
-    final pMotor = 1 - math.pow(1 - cl(t / 0.74), 2.2).toDouble();
-    final pTeks = Curves.easeOutBack.transform(cl((t - 0.60) / 0.20));
-    final pudar = 1 - cl((t - 0.90) / 0.10);
+    // 1) masuk dari kiri, berhenti dengan pantulan (0.00–0.24)
+    final masuk = Curves.easeOutBack.transform(cl(t / 0.24));
+    // 2) keluar ke kanan sambil mempercepat (0.68–0.86)
+    final keluar = Curves.easeInCubic.transform(cl((t - 0.68) / 0.18));
+    final xTengah = (s.width - lebarMotor) / 2;
+    final x = -lebarMotor + (xTengah + lebarMotor) * masuk + (s.width + 40 - xTengah) * keluar;
+    // goyang mesin saat diam
+    final goyang = (t > 0.24 && t < 0.68) ? math.sin(t * 160) * 1.2 : 0.0;
+    // condong ke depan saat menyentak keluar
+    final condong = -0.06 * Curves.easeOut.transform(cl((t - 0.66) / 0.06)) * (1 - keluar * 0.5);
 
-    final d = g.panjang * (0.04 + 0.93 * pMotor);
-    final tg = g.metric.getTangentForOffset(d)!;
-    final lebarMotor = (s.width * 0.70).clamp(200.0, 420.0);
-    final skala = g.perspektif(d);
-    final sudut = (math.atan2(tg.vector.dy, tg.vector.dx) * 0.5).clamp(-0.45, 0.45);
-    final opMotor = (1 - cl((pMotor - 0.86) / 0.14)) * pudar;
+    // 3) merek muncul (0.24–0.40), slogan (0.34–0.48), keduanya hilang (0.70–0.84)
+    final pMerek = Curves.easeOutBack.transform(cl((t - 0.24) / 0.16));
+    final pSlogan = Curves.easeOutCubic.transform(cl((t - 0.34) / 0.14));
+    final hilang = 1 - Curves.easeIn.transform(cl((t - 0.70) / 0.14));
 
+    final yMotor = s.height * 0.30;
     return Stack(
       children: [
-        Positioned.fill(
+        // lingkaran lembut di belakang motor
+        Positioned(
+          left: s.width / 2 - lebarMotor * 0.42,
+          top: yMotor + lebarMotor * 0.05,
           child: Opacity(
-            opacity: pudar,
-            child: CustomPaint(painter: _JalanPainter(g, geser: t * 1100)),
-          ),
-        ),
-        if (opMotor > 0.01)
-          Positioned(
-            left: tg.position.dx,
-            top: tg.position.dy,
-            child: Opacity(
-              opacity: opMotor,
-              child: Transform(
-                alignment: Alignment.topLeft,
-                transform: Matrix4.rotationZ(sudut)
-                  ..multiply(Matrix4.diagonal3Values(skala, skala, 1))
-                  ..multiply(Matrix4.translationValues(-lebarMotor * 0.55, -lebarMotor * 0.60, 0)),
-                child: Image(image: _motor, width: lebarMotor),
+            opacity: cl(masuk) * hilang,
+            child: Transform.scale(
+              scale: 0.6 + 0.4 * cl(masuk),
+              child: Container(
+                width: lebarMotor * 0.84,
+                height: lebarMotor * 0.84 * 0.62,
+                decoration: BoxDecoration(
+                  shape: BoxShape.rectangle,
+                  borderRadius: BorderRadius.circular(lebarMotor),
+                  gradient: RadialGradient(colors: [
+                    Warna.kuning.withValues(alpha: 0.35),
+                    Warna.kuning.withValues(alpha: 0.0),
+                  ]),
+                ),
               ),
             ),
           ),
+        ),
         Positioned(
-          left: 0,
-          right: 0,
-          top: s.height * 0.24 - 50,
+          left: x,
+          top: yMotor + goyang,
+          child: Transform.rotate(
+            angle: condong,
+            alignment: Alignment.bottomCenter,
+            child: Image(image: _motor, width: lebarMotor),
+          ),
+        ),
+        Positioned(
+          left: 24,
+          right: 24,
+          top: yMotor + lebarMotor * 0.70 + 28,
           child: Opacity(
-            opacity: cl(pTeks) * pudar,
-            child: Transform.scale(
-              scale: 0.85 + 0.15 * pTeks,
-              child: Center(
-                child: Image(image: _teks, width: (s.width * 0.74).clamp(200.0, 420.0)),
+            opacity: hilang,
+            child: Transform.translate(
+              offset: Offset(60 * (1 - hilang), 0),
+              child: Column(
+                children: [
+                  Opacity(
+                    opacity: cl(pMerek),
+                    child: Transform.scale(
+                      scale: 0.7 + 0.3 * pMerek,
+                      child: const MerekJsn(ukuran: 48, warna: Warna.navy),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Opacity(
+                    opacity: pSlogan,
+                    child: Transform.translate(
+                      offset: Offset(0, 10 * (1 - pSlogan)),
+                      child: Column(
+                        children: [
+                          const Text('Jasa Suruh Nagi',
+                              style: TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w700, color: Warna.laut, letterSpacing: 2)),
+                          const SizedBox(height: 4),
+                          Text(widget.slogan,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 14, color: Warna.redup)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -142,76 +180,4 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
       ],
     );
   }
-}
-
-/// Bentuk jalan: kurva S dari kiri bawah ke "cakrawala" di kanan atas.
-class _Jalan {
-  final Size size;
-  late final Path path;
-  late final ui.PathMetric metric;
-  late final double panjang;
-  late final double lebarAwal;
-
-  _Jalan(this.size) {
-    final w = size.width, h = size.height;
-    path = Path()
-      ..moveTo(-0.05 * w, 1.06 * h)
-      ..cubicTo(1.05 * w, 0.98 * h, -0.10 * w, 0.60 * h, 0.64 * w, 0.40 * h);
-    metric = path.computeMetrics().first;
-    panjang = metric.length;
-    lebarAwal = (w * 0.56).clamp(170.0, 340.0);
-  }
-
-  /// 1 di dekat (bawah) → 0,07 di cakrawala.
-  double perspektif(double d) => 1 - 0.93 * (d / panjang);
-}
-
-class _JalanPainter extends CustomPainter {
-  final _Jalan g;
-  final double geser;
-  _JalanPainter(this.g, {required this.geser});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const n = 90;
-    final m = g.metric;
-    final lapisan = [
-      (14.0, const Color(0xFFE6E2D8)), // bahu jalan
-      (6.0, const Color(0xFFF2B705)), // garis tepi kuning
-      (0.0, const Color(0xFF3D4045)), // aspal
-    ];
-    for (final (tambah, warna) in lapisan) {
-      final p = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..color = warna;
-      for (var i = 0; i < n; i++) {
-        final a = g.panjang * i / n;
-        final b = math.min(g.panjang, g.panjang * (i + 1) / n + 1);
-        final f = g.perspektif(a);
-        p.strokeWidth = (g.lebarAwal + tambah) * f;
-        canvas.drawPath(m.extractPath(a, b), p);
-      }
-    }
-
-    // Garis tengah putus-putus, makin pendek ke kejauhan, bergerak ke belakang.
-    final garis = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..color = Colors.white.withValues(alpha: 0.92);
-    var d = -(geser % 70.0);
-    while (d < g.panjang) {
-      final f = g.perspektif(math.max(d, 0));
-      final pj = 40 * f, jk = 30 * f;
-      final a = math.max(d, 0.0), b = math.min(d + pj, g.panjang);
-      if (b > a) {
-        garis.strokeWidth = math.max(1.2, 7 * f);
-        canvas.drawPath(m.extractPath(a, b), garis);
-      }
-      d += pj + jk;
-    }
-  }
-
-  @override
-  bool shouldRepaint(_JalanPainter old) => old.geser != geser || old.g.size != g.size;
 }
