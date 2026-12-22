@@ -11,6 +11,7 @@ import '../services/lokasi.dart';
 import '../services/notif.dart';
 import '../theme.dart';
 import '../util.dart';
+import '../widgets/rating.dart';
 import 'riwayat_page.dart';
 
 class BerandaPage extends StatefulWidget {
@@ -28,6 +29,8 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
   List<OrderAktif> _orders = [];
   int _pendapatanHariIni = 0;
   int _selesaiHariIni = 0;
+  double? _ratingRata;
+  int _jumlahRating = 0;
 
   RealtimeChannel? _channel;
   StreamSubscription<dynamic>? _subNotif;
@@ -98,9 +101,12 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
           jumlah++;
         }
       }
+      final rating = await Api.ratingSaya();
       if (mounted) setState(() {
         _pendapatanHariIni = total;
         _selesaiHariIni = jumlah;
+        _ratingRata = rating.rata;
+        _jumlahRating = rating.jumlah;
       });
     } catch (_) {}
   }
@@ -242,18 +248,28 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
         Expanded(child: _angka('Pendapatan hari ini', rupiah(_pendapatanHariIni))),
         const SizedBox(width: 12),
         Expanded(child: _angka('Order selesai', '$_selesaiHariIni')),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _angka(
+            'Rating Anda',
+            _ratingRata == null ? '-' : '★ ${_ratingRata!.toStringAsFixed(1)}',
+            kecil: _jumlahRating == 0 ? 'belum ada' : 'dari $_jumlahRating penilaian',
+          ),
+        ),
       ],
     );
   }
 
-  Widget _angka(String label, String nilai) => Container(
+  Widget _angka(String label, String nilai, {String? kecil}) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label, style: const TextStyle(color: Colors.black54, fontSize: 13)),
-            Text(nilai, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            Text(nilai, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            if (kecil != null)
+              Text(kecil, style: const TextStyle(color: Colors.black45, fontSize: 12)),
           ],
         ),
       );
@@ -434,7 +450,10 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
                 ? null
                 : () => _konfirmasi(
                       statusBerikut == 'selesai' ? 'Tandai selesai dan terima pembayaran tunai?' : null,
-                      () => _aksi(() => Api.ubahStatus(o.id, statusBerikut)),
+                      () async {
+                        await _aksi(() => Api.ubahStatus(o.id, statusBerikut));
+                        if (statusBerikut == 'selesai' && mounted) _nilaiPelanggan(o);
+                      },
                     ),
             child: Text(labelBerikut),
           ),
@@ -449,6 +468,23 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
               child: const Text('Lepas order', style: TextStyle(color: Warna.tenun)),
             ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _nilaiPelanggan(OrderAktif o) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(c).viewInsets.bottom),
+        child: FormRating(
+          judul: 'Order selesai! Nilai pelanggan ${o.pelangganNama}',
+          onKirim: (nilai, komentar) async {
+            await Api.nilaiPelanggan(o.id, nilai, komentar);
+            if (c.mounted) Navigator.pop(c);
+          },
+        ),
       ),
     );
   }

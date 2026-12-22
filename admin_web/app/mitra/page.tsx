@@ -10,7 +10,7 @@ export default function HalamanMitra() {
   const muat = useCallback(async () => {
     const { data, error } = await sb()
       .from("mitra_admin")
-      .select("profile_id, nama, no_hp, kendaraan, plat, status_verifikasi, aktif, updated_at")
+      .select("*")
       .order("status_verifikasi")
       .order("nama");
     if (error) setError(error.message);
@@ -45,6 +45,7 @@ export default function HalamanMitra() {
         <thead>
           <tr>
             <th>Nama</th><th>No HP</th><th>Kendaraan</th><th>Plat</th>
+            <th>Rating</th><th>Selesai</th>
             <th>Verifikasi</th><th>Status</th><th>Diubah</th><th></th>
           </tr>
         </thead>
@@ -57,6 +58,14 @@ export default function HalamanMitra() {
                 <td>{m.no_hp}</td>
                 <td>{m.kendaraan}</td>
                 <td>{m.plat ?? "-"}</td>
+                <td>
+                  {m.rating_rata != null ? (
+                    <span title={`${m.jumlah_rating} penilaian`}>★ {Number(m.rating_rata).toFixed(1)} <span className="redup">({m.jumlah_rating})</span></span>
+                  ) : (
+                    <span className="redup">-</span>
+                  )}
+                </td>
+                <td>{m.order_selesai ?? 0}</td>
                 <td>
                   <select
                     value={m.status_verifikasi}
@@ -81,7 +90,7 @@ export default function HalamanMitra() {
             );
           })}
           {list.length === 0 && (
-            <tr><td colSpan={8} className="kosong">Belum ada mitra. Tambahkan di atas.</td></tr>
+            <tr><td colSpan={10} className="kosong">Belum ada mitra. Tambahkan di atas.</td></tr>
           )}
         </tbody>
       </table>

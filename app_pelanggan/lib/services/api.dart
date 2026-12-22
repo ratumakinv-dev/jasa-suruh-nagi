@@ -28,6 +28,8 @@ class InfoMitra {
   final String kendaraan;
   final String? plat;
   final LatLng? posisi;
+  final double? ratingRata;
+  final int jumlahRating;
   InfoMitra.dari(Map<String, dynamic> r)
       : nama = r['nama'] as String,
         noHp = r['no_hp'] as String?,
@@ -35,7 +37,9 @@ class InfoMitra {
         plat = r['plat'] as String?,
         posisi = r['lat'] == null
             ? null
-            : LatLng((r['lat'] as num).toDouble(), (r['lng'] as num).toDouble());
+            : LatLng((r['lat'] as num).toDouble(), (r['lng'] as num).toDouble()),
+        ratingRata = (r['rating_rata'] as num?)?.toDouble(),
+        jumlahRating = (r['jumlah_rating'] as num?)?.toInt() ?? 0;
 }
 
 class Api {
@@ -159,6 +163,32 @@ class Api {
     final rows = await supabase.rpc('info_mitra_order', params: {'p_order': orderId}) as List;
     if (rows.isEmpty) return null;
     return InfoMitra.dari(rows.first as Map<String, dynamic>);
+  }
+
+  // ---------- Rating ----------
+  static Future<bool> sudahRating(String orderId) async {
+    final r = await supabase
+        .from('ratings')
+        .select('nilai')
+        .eq('order_id', orderId)
+        .eq('dari', supabase.auth.currentUser!.id)
+        .maybeSingle();
+    return r != null;
+  }
+
+  static Future<void> kirimRating({
+    required String orderId,
+    required String mitraId,
+    required int nilai,
+    String? komentar,
+  }) async {
+    await supabase.from('ratings').insert({
+      'order_id': orderId,
+      'dari': supabase.auth.currentUser!.id,
+      'untuk': mitraId,
+      'nilai': nilai,
+      if (komentar != null && komentar.trim().isNotEmpty) 'komentar': komentar.trim(),
+    });
   }
 
   static Future<void> batalkanOrder(String id) async {

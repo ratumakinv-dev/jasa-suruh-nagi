@@ -49,6 +49,9 @@ export type Mitra = {
   status_verifikasi: "menunggu" | "disetujui" | "ditolak";
   aktif: boolean;
   updated_at: string;
+  rating_rata?: number | null;
+  jumlah_rating?: number;
+  order_selesai?: number;
 };
 
 export type Status =

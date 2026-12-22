@@ -10,6 +10,7 @@ import '../config.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../util.dart';
+import '../widgets/rating.dart';
 
 const _urutan = ['menunggu', 'diterima', 'dijemput', 'dalam_perjalanan', 'selesai'];
 const _berjalan = ['diterima', 'dijemput', 'dalam_perjalanan'];
@@ -27,6 +28,7 @@ class _StatusPageState extends State<StatusPage> {
   String? _statusLalu;
   InfoMitra? _mitra;
   Timer? _timer;
+  bool? _sudahRating;
 
   @override
   void initState() {
@@ -78,6 +80,12 @@ class _StatusPageState extends State<StatusPage> {
     }
     if (_berjalan.contains(status)) _detak();
     if (status == 'menunggu') _mitra = null;
+    if (status == 'selesai') {
+      _detak();
+      Api.sudahRating(widget.orderId).then((v) {
+        if (mounted) setState(() => _sudahRating = v);
+      }).catchError((_) {});
+    }
   }
 
   Future<void> _buka(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
@@ -136,6 +144,19 @@ class _StatusPageState extends State<StatusPage> {
                 const SizedBox(height: 8),
                 const Text('Pesanan ditawarkan ke mitra terdekat satu per satu. Mohon tunggu.',
                     style: TextStyle(color: Colors.black54)),
+              ],
+              if (status == 'selesai' && _sudahRating == false && o['mitra_id'] != null) ...[
+                const SizedBox(height: 16),
+                FormRating(
+                  judul: 'Bagaimana layanan ${_mitra?.nama ?? 'mitra'}?',
+                  petunjukKomentar: 'Ceritakan pengalaman Anda (boleh kosong)',
+                  onKirim: (nilai, komentar) => Api.kirimRating(
+                    orderId: widget.orderId,
+                    mitraId: o['mitra_id'] as String,
+                    nilai: nilai,
+                    komentar: komentar,
+                  ),
+                ),
               ],
               if (_mitra != null && status != 'batal') ...[
                 const SizedBox(height: 16),
@@ -201,6 +222,8 @@ class _StatusPageState extends State<StatusPage> {
               children: [
                 Text(m.nama, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 Text('${m.kendaraan} · ${m.plat ?? '-'}', style: const TextStyle(color: Colors.black54)),
+                const SizedBox(height: 2),
+                LabelRating(rata: m.ratingRata, jumlah: m.jumlahRating),
               ],
             ),
           ),

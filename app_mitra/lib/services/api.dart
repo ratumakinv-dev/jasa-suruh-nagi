@@ -172,6 +172,27 @@ class Api {
       .order('dibuat_at', ascending: false)
       .limit(50);
 
+  // ---------- Rating ----------
+  /// Rata-rata bintang dari pelanggan untuk mitra ini.
+  static Future<({double? rata, int jumlah})> ratingSaya() async {
+    final rows = await supabase.from('ratings').select('nilai').eq('untuk', uid) as List;
+    if (rows.isEmpty) return (rata: null, jumlah: 0);
+    final total = rows.fold<int>(0, (s, r) => s + ((r['nilai'] as num).toInt()));
+    return (rata: total / rows.length, jumlah: rows.length);
+  }
+
+  /// Mitra menilai pelanggan setelah order selesai.
+  static Future<void> nilaiPelanggan(String orderId, int nilai, String komentar) async {
+    final o = await supabase.from('orders').select('pelanggan_id').eq('id', orderId).single();
+    await supabase.from('ratings').insert({
+      'order_id': orderId,
+      'dari': uid,
+      'untuk': o['pelanggan_id'],
+      'nilai': nilai,
+      if (komentar.trim().isNotEmpty) 'komentar': komentar.trim(),
+    });
+  }
+
   /// Dengarkan perubahan tawaran & order milik mitra ini.
   static RealtimeChannel dengarkan(void Function() onUbah) {
     return supabase
