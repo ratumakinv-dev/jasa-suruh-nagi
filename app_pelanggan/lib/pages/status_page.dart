@@ -93,7 +93,14 @@ class _StatusPageState extends State<StatusPage> {
         ],
       ),
     );
-    if (ya == true) await Api.batalkanOrder(widget.orderId);
+    if (ya != true) return;
+    try {
+      await Api.batalkanOrder(widget.orderId);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal membatalkan: $e')));
+      }
+    }
   }
 
   @override
@@ -159,7 +166,7 @@ class _StatusPageState extends State<StatusPage> {
                   icon: const Icon(Icons.support_agent),
                   label: const Text('Hubungi admin lewat WhatsApp'),
                 ),
-              if (status == 'menunggu')
+              if (status == 'menunggu' || status == 'diterima')
                 TextButton(
                   onPressed: _batal,
                   child: const Text('Batalkan pesanan', style: TextStyle(color: Warna.tenun)),

@@ -162,7 +162,8 @@ class Api {
   }
 
   static Future<void> batalkanOrder(String id) async {
-    await supabase.from('orders').update({'status': 'batal'}).eq('id', id);
+    // Lewat fungsi server (0008): pelanggan tidak boleh mengubah order secara langsung.
+    await supabase.rpc('batalkan_order', params: {'p_order': id});
   }
 
   static Future<List<Map<String, dynamic>>> riwayatOrder() async {
