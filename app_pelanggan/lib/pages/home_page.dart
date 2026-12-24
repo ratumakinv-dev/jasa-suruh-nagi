@@ -7,6 +7,7 @@ import '../services/api.dart';
 import '../services/notif.dart';
 import '../theme.dart';
 import '../util.dart';
+import '../widgets/pengumuman.dart';
 import '../widgets/ui.dart';
 import 'pesan_page.dart';
 import 'profil_page.dart';
@@ -159,6 +160,7 @@ class _BerandaTabState extends State<BerandaTab> {
   String _nama = '';
   bool _memuat = true;
   String? _galat;
+  int _muatPengumuman = 0;
 
   @override
   void initState() {
@@ -167,6 +169,7 @@ class _BerandaTabState extends State<BerandaTab> {
   }
 
   Future<void> muat() async {
+    _muatPengumuman++; // dipakai saat setState berikutnya
     try {
       final hasil = await Future.wait([
         Api.daftarLayanan(),
@@ -215,6 +218,7 @@ class _BerandaTabState extends State<BerandaTab> {
           _kepala(),
           const SizedBox(height: 18),
           Muncul(child: _banner()),
+          BannerPengumuman(app: 'pelanggan', muatUlang: _muatPengumuman),
           if (_galat != null)
             Padding(
               padding: const EdgeInsets.all(20),

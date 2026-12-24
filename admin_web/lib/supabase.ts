@@ -52,6 +52,38 @@ export type Mitra = {
   rating_rata?: number | null;
   jumlah_rating?: number;
   order_selesai?: number;
+  foto_diri?: string | null;
+  foto_ktp?: string | null;
+  foto_sim?: string | null;
+  foto_kendaraan?: string | null;
+  alasan_tolak?: string | null;
+  diajukan_at?: string | null;
+  diverifikasi_at?: string | null;
+};
+
+export type Pengumuman = {
+  id: number;
+  judul: string;
+  isi: string | null;
+  gambar: string | null;
+  tautan: string | null;
+  warna: string;
+  target: "pelanggan" | "mitra" | "semua";
+  aktif: boolean;
+  mulai_at: string;
+  selesai_at: string | null;
+  urutan: number;
+  dikirim_notif_at: string | null;
+  dibuat_at: string;
+};
+
+export const WARNA_PENGUMUMAN: Record<string, [string, string]> = {
+  laut: ["#1E74D6", "#0B2545"],
+  navy: ["#0B2545", "#1E3A66"],
+  kuning: ["#F5B700", "#E07A00"],
+  tenun: ["#D64545", "#8E1F2B"],
+  hijau: ["#12A16B", "#0B6B47"],
+  ungu: ["#6A3BD9", "#3B1F8E"],
 };
 
 export type Status =

@@ -63,6 +63,7 @@ function Nav({ nama }: { nama: string }) {
     { href: "/", label: "Order" },
     { href: "/mitra", label: "Mitra" },
     { href: "/layanan", label: "Tarif" },
+    { href: "/pengumuman", label: "Pengumuman" },
     { href: "/laporan", label: "Laporan" },
   ];
   return (

@@ -94,18 +94,12 @@ class _GerbangMitraState extends State<GerbangMitra> {
         if (m.statusVerifikasi == 'menunggu') {
           return _Pesan(
             judul: 'Menunggu verifikasi',
-            isi: 'Pendaftaran Anda sudah diterima. Admin akan memeriksa data Anda. '
-                'Tekan "Periksa lagi" setelah dihubungi admin.',
+            isi: 'Pendaftaran dan foto dokumen Anda sudah diterima. Admin akan memeriksanya. '
+                'Anda akan mendapat notifikasi setelah diperiksa.',
             onCobaLagi: _muatUlang,
           );
         }
-        if (m.statusVerifikasi == 'ditolak') {
-          return _Pesan(
-            judul: 'Pendaftaran ditolak',
-            isi: 'Silakan hubungi admin Jasa Suruh Nagi untuk informasi lebih lanjut.',
-            onCobaLagi: _muatUlang,
-          );
-        }
+        if (m.statusVerifikasi == 'ditolak') return DaftarPage(awal: m, onSelesai: _muatUlang);
         return BerandaPage(awal: m);
       },
     );

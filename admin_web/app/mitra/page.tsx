@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { sb, linkWa, waktu, type Mitra } from "@/lib/supabase";
+import PeriksaMitra from "@/components/PeriksaMitra";
 
 export default function HalamanMitra() {
   const [list, setList] = useState<Mitra[]>([]);
   const [error, setError] = useState("");
+  const [periksa, setPeriksa] = useState<Mitra | null>(null);
 
   const muat = useCallback(async () => {
     const { data, error } = await sb()
@@ -21,7 +23,7 @@ export default function HalamanMitra() {
     muat();
   }, [muat]);
 
-  async function ubah(id: string, isi: Partial<Pick<Mitra, "aktif" | "status_verifikasi">>) {
+  async function ubah(id: string, isi: Partial<Pick<Mitra, "aktif">>) {
     const { error } = await sb().from("mitra").update(isi).eq("profile_id", id);
     if (error) alert("Gagal: " + error.message);
     muat();
@@ -36,7 +38,7 @@ export default function HalamanMitra() {
       {list.some((m) => m.status_verifikasi === "menunggu") && (
         <div className="kartu" style={{ marginBottom: 12, borderLeft: "4px solid var(--tenun)" }}>
           <strong>{list.filter((m) => m.status_verifikasi === "menunggu").length} pendaftar menunggu verifikasi.</strong>{" "}
-          Periksa data & hubungi lewat WA, lalu ubah kolom Verifikasi menjadi <em>Disetujui</em>.
+          Klik <em>Periksa</em> untuk melihat foto dokumen, lalu setujui atau tolak dengan alasan.
         </div>
       )}
       <TambahMitra onSelesai={muat} />
@@ -67,14 +69,15 @@ export default function HalamanMitra() {
                 </td>
                 <td>{m.order_selesai ?? 0}</td>
                 <td>
-                  <select
-                    value={m.status_verifikasi}
-                    onChange={(e) => ubah(m.profile_id, { status_verifikasi: e.target.value as Mitra["status_verifikasi"] })}
-                  >
-                    <option value="menunggu">Menunggu</option>
-                    <option value="disetujui">Disetujui</option>
-                    <option value="ditolak">Ditolak</option>
-                  </select>
+                  <span className={"lencana " + (m.status_verifikasi === "menunggu" ? "menunggu" : m.status_verifikasi === "disetujui" ? "selesai" : "batal")}>
+                    {m.status_verifikasi === "menunggu" ? "Menunggu" : m.status_verifikasi === "disetujui" ? "Disetujui" : "Ditolak"}
+                  </span>{" "}
+                  <button className="garis kecil" onClick={() => setPeriksa(m)}>
+                    Periksa{" "}
+                    <span className="redup">
+                      ({[m.foto_diri, m.foto_ktp, m.foto_sim, m.foto_kendaraan].filter(Boolean).length}/4)
+                    </span>
+                  </button>
                 </td>
                 <td>
                   <button
@@ -94,6 +97,16 @@ export default function HalamanMitra() {
           )}
         </tbody>
       </table>
+      {periksa && (
+        <PeriksaMitra
+          mitra={periksa}
+          onTutup={() => setPeriksa(null)}
+          onSelesai={() => {
+            setPeriksa(null);
+            muat();
+          }}
+        />
+      )}
     </>
   );
 }

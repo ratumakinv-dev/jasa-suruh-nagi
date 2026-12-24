@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -13,8 +15,20 @@ class DataMitra {
   final String? plat;
   final String statusVerifikasi; // menunggu | disetujui | ditolak
   final bool aktif;
-  DataMitra(this.kendaraan, this.plat, this.statusVerifikasi, this.aktif);
+  final String? alasanTolak;
+  /// Path foto di bucket dokumen-mitra, kunci: diri | ktp | sim | kendaraan
+  final Map<String, String?> foto;
+  DataMitra(this.kendaraan, this.plat, this.statusVerifikasi, this.aktif,
+      {this.alasanTolak, this.foto = const {}});
 }
+
+/// Jenis foto dokumen pendaftaran mitra.
+const jenisDokumen = <({String kode, String label, String petunjuk})>[
+  (kode: 'diri', label: 'Foto wajah + KTP', petunjuk: 'Foto diri Anda sambil memegang KTP di samping wajah'),
+  (kode: 'ktp', label: 'KTP', petunjuk: 'Seluruh KTP terlihat jelas, tidak buram'),
+  (kode: 'sim', label: 'SIM', petunjuk: 'SIM yang masih berlaku, sesuai jenis kendaraan'),
+  (kode: 'kendaraan', label: 'Kendaraan', petunjuk: 'Kendaraan dari samping, plat nomor terlihat'),
+];
 
 class Tawaran {
   final int id;
@@ -115,19 +129,43 @@ class Api {
   static Future<DataMitra?> mitraSaya() async {
     final r = await supabase
         .from('mitra')
-        .select('kendaraan, plat, status_verifikasi, aktif')
+        .select('kendaraan, plat, status_verifikasi, aktif, alasan_tolak, '
+            'foto_diri, foto_ktp, foto_sim, foto_kendaraan')
         .eq('profile_id', uid)
         .maybeSingle();
     if (r == null) return null;
-    return DataMitra(r['kendaraan'] as String, r['plat'] as String?,
-        r['status_verifikasi'] as String, r['aktif'] as bool);
+    return DataMitra(
+      r['kendaraan'] as String,
+      r['plat'] as String?,
+      r['status_verifikasi'] as String,
+      r['aktif'] as bool,
+      alasanTolak: r['alasan_tolak'] as String?,
+      foto: {for (final d in jenisDokumen) d.kode: r['foto_${d.kode}'] as String?},
+    );
   }
+
+  /// Unggah satu foto dokumen (JPEG) ke folder milik sendiri. Mengembalikan path-nya.
+  static Future<String> unggahDokumen(String jenis, Uint8List bytes) async {
+    final path = '$uid/$jenis-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await supabase.storage.from('dokumen-mitra').uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+        );
+    return path;
+  }
+
+  /// Link sementara (10 menit) untuk menampilkan foto dokumen sendiri.
+  static Future<String> linkDokumen(String path) =>
+      supabase.storage.from('dokumen-mitra').createSignedUrl(path, 600);
 
   static Future<void> daftar({
     required String nama,
     required String noHp,
     required String kendaraan,
     required String plat,
+    required Map<String, String> foto,
+    bool ajukanUlang = false,
   }) async {
     await supabase.from('profiles').update({'nama': nama, 'no_hp': noHp}).eq('id', uid);
     // upsert: aman bila tombol Daftar ditekan lebih dari sekali
@@ -135,7 +173,9 @@ class Api {
       'profile_id': uid,
       'kendaraan': kendaraan,
       'plat': plat,
+      for (final e in foto.entries) 'foto_${e.key}': e.value,
     }, onConflict: 'profile_id');
+    if (ajukanUlang) await supabase.rpc('ajukan_ulang_verifikasi');
   }
 
   static Future<void> setAktif(bool aktif) =>

@@ -15,6 +15,8 @@ Akibat selama belum dipasang: menu **Lupa password** tidak mengirim email ke pen
 (SMTP bawaan Supabase hanya mengirim ke anggota tim, maks. 2 email/jam).
 
 ## Lainnya
+- [ ] Lengkapi kolom [..] di dokumen Syarat & Ketentuan dan Kebijakan Privasi, minta ahli hukum meninjau, lalu terbitkan di halaman web publik.
+- [ ] Fitur hapus akun dari aplikasi + halaman web (wajib Google Play).
 - [ ] Matikan **Confirm email** (Authentication → Sign In / Providers → Email) agar akun baru langsung bisa login.
 - [ ] Beli domain (.my.id / .id) sebelum ditawarkan ke Pemda.
 - [ ] Tetapkan tarif final, rekrut mitra awal, siapkan Syarat & Ketentuan dan Kebijakan Privasi.

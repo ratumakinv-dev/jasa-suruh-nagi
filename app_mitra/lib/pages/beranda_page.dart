@@ -12,6 +12,7 @@ import '../services/lokasi.dart';
 import '../services/notif.dart';
 import '../theme.dart';
 import '../util.dart';
+import '../widgets/pengumuman.dart';
 import '../widgets/rating.dart';
 import 'riwayat_page.dart';
 
@@ -24,6 +25,7 @@ class BerandaPage extends StatefulWidget {
 }
 
 class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
+  int _muatPengumuman = 0;
   late bool _aktif = widget.awal.aktif;
   bool _ubahAktif = false;
   List<Tawaran> _tawaran = [];
@@ -196,6 +198,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
         children: [
           RefreshIndicator(
             onRefresh: () async {
+              setState(() => _muatPengumuman++);
               await _muat();
               await _muatPendapatan();
             },
@@ -205,6 +208,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
                 _kartuAktif(),
                 const SizedBox(height: 12),
                 _kartuPendapatan(),
+                BannerPengumuman(app: 'mitra', muatUlang: _muatPengumuman, padding: const EdgeInsets.only(top: 12)),
                 const SizedBox(height: 16),
                 if (_orders.isEmpty)
                   _kosong()
