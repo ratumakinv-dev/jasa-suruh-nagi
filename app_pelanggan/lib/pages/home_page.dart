@@ -38,7 +38,7 @@ class IkonLayanan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = _gradasiLayanan[kode] ?? const [Warna.lautTerang, Warna.laut];
-    final ikon = _tampilan[kode]?.$1 ?? Symbols.miscellaneous_services_rounded;
+    final ikon = _tampilan[kode]?.$1 ?? Symbols.home_repair_service_rounded;
     return Container(
       width: ukuran,
       height: ukuran,
