@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../services/api.dart';
 
@@ -108,7 +109,7 @@ class _ProfilPageState extends State<ProfilPage> {
                     await Api.keluar();
                     if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
                   },
-                  icon: const Icon(Icons.logout),
+                  icon: const Icon(Symbols.logout_rounded),
                   label: const Text('Keluar'),
                 ),
               ],

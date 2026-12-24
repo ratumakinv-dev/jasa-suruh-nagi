@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -176,7 +177,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
         actions: [
           IconButton(
             tooltip: 'Riwayat',
-            icon: const Icon(Icons.receipt_long),
+            icon: const Icon(Symbols.receipt_long_rounded),
             onPressed: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => const RiwayatPage())),
           ),
@@ -278,7 +279,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
         padding: const EdgeInsets.symmetric(vertical: 48),
         child: Column(
           children: [
-            Icon(_aktif ? Icons.radar : Icons.bedtime, size: 56, color: Colors.black26),
+            Icon(_aktif ? Symbols.radar_rounded : Symbols.bedtime_rounded, size: 56, color: Colors.black26),
             const SizedBox(height: 10),
             Text(
               _aktif ? 'Menunggu order di sekitar Anda…' : 'Anda sedang istirahat.',
@@ -327,8 +328,8 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
                     style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: Warna.laut)),
                 Text('Jemput $jarakJemput dari Anda · perjalanan ±${t.jarakKm?.toStringAsFixed(1) ?? '-'} km'),
                 const Divider(height: 24),
-                _baris(Icons.trip_origin, Warna.laut, t.alamatJemput),
-                _baris(Icons.location_pin, Warna.tenun, t.alamatTujuan),
+                _baris(Symbols.trip_origin_rounded, Warna.laut, t.alamatJemput),
+                _baris(Symbols.location_on_rounded, Warna.tenun, t.alamatTujuan),
                 if ((t.catatan ?? '').isNotEmpty)
                   Container(
                     margin: const EdgeInsets.only(top: 8),
@@ -409,8 +410,8 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
           Text(rupiah(o.tarif), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           Text(o.pelangganNama, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          _baris(Icons.trip_origin, Warna.laut, o.alamatJemput),
-          _baris(Icons.location_pin, Warna.tenun, o.alamatTujuan),
+          _baris(Symbols.trip_origin_rounded, Warna.laut, o.alamatJemput),
+          _baris(Symbols.location_on_rounded, Warna.tenun, o.alamatTujuan),
           if ((o.catatan ?? '').isNotEmpty)
             Container(
               margin: const EdgeInsets.only(top: 6),
@@ -425,7 +426,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
                 child: OutlinedButton.icon(
                   onPressed: () => _buka(
                       'https://www.google.com/maps/dir/?api=1&destination=${tujuanNav.$1},${tujuanNav.$2}&travelmode=driving'),
-                  icon: const Icon(Icons.navigation),
+                  icon: const Icon(Symbols.navigation_rounded),
                   label: Text(keJemput ? 'Ke jemput' : 'Ke tujuan'),
                 ),
               ),
@@ -434,12 +435,12 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
                 IconButton.outlined(
                   tooltip: 'Telepon',
                   onPressed: () => _buka('tel:+${o.pelangganHp}'),
-                  icon: const Icon(Icons.call),
+                  icon: const Icon(Symbols.call_rounded),
                 ),
                 IconButton.outlined(
                   tooltip: 'WhatsApp',
                   onPressed: () => _buka('https://wa.me/${o.pelangganHp}'),
-                  icon: const Icon(Icons.chat),
+                  icon: const Icon(Symbols.chat_rounded),
                 ),
               ],
             ],

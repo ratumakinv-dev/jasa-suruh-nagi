@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../theme.dart';
 
@@ -168,7 +169,7 @@ class _KolomInputState extends State<KolomInput> {
         suffixIcon: widget.sandi
             ? IconButton(
                 tooltip: _sembunyi ? 'Tampilkan' : 'Sembunyikan',
-                icon: Icon(_sembunyi ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 21),
+                icon: Icon(_sembunyi ? Symbols.visibility_off_rounded : Symbols.visibility_rounded, size: 21),
                 onPressed: () => setState(() => _sembunyi = !_sembunyi),
               )
             : null,

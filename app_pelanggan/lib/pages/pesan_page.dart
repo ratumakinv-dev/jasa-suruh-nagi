@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -211,7 +212,7 @@ class _PesanPageState extends State<PesanPage> {
                   height: 34,
                   child: Container(
                     decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                    child: const Icon(Icons.two_wheeler, color: Warna.laut, size: 24),
+                    child: const Icon(Symbols.two_wheeler_rounded, fill: 1, color: Warna.laut, size: 24),
                   ),
                 ),
             ]),
@@ -221,7 +222,7 @@ class _PesanPageState extends State<PesanPage> {
                   point: _jemput!,
                   width: 40,
                   height: 40,
-                  child: const Icon(Icons.trip_origin, color: Warna.laut, size: 32),
+                  child: const Icon(Symbols.trip_origin_rounded, fill: 1, color: Warna.laut, size: 32),
                 ),
               ]),
             const RichAttributionWidget(
@@ -234,7 +235,7 @@ class _PesanPageState extends State<PesanPage> {
           child: Center(
             child: Padding(
               padding: const EdgeInsets.only(bottom: 44),
-              child: Icon(Icons.location_pin,
+              child: Icon(Symbols.location_on_rounded, fill: 1,
                   size: 52, color: _langkah == 0 ? Warna.laut : Warna.tenun),
             ),
           ),
@@ -245,7 +246,7 @@ class _PesanPageState extends State<PesanPage> {
           child: FloatingActionButton.small(
             heroTag: 'gps',
             onPressed: _keLokasiSaya,
-            child: const Icon(Icons.my_location),
+            child: const Icon(Symbols.my_location_rounded),
           ),
         ),
         Positioned(
@@ -302,9 +303,9 @@ class _PesanPageState extends State<PesanPage> {
         const Text('Periksa pesanan',
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
         const SizedBox(height: 14),
-        _baris(Icons.trip_origin, Warna.laut, _judulJemput,
+        _baris(Symbols.trip_origin_rounded, Warna.laut, _judulJemput,
             _patokanJemput.text.isEmpty ? 'Titik di peta' : _patokanJemput.text),
-        _baris(Icons.location_pin, Warna.tenun, _judulTujuan,
+        _baris(Symbols.location_on_rounded, Warna.tenun, _judulTujuan,
             _patokanTujuan.text.isEmpty ? 'Titik di peta' : _patokanTujuan.text),
         const SizedBox(height: 14),
         TextField(

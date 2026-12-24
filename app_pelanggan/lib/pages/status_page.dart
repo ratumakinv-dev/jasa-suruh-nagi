@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -173,7 +174,8 @@ class _StatusPageState extends State<StatusPage> {
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(
-                      i <= idx ? Icons.check_circle : Icons.radio_button_unchecked,
+                      i <= idx ? Symbols.check_circle_rounded : Symbols.radio_button_unchecked_rounded,
+                      fill: i <= idx ? 1 : 0,
                       color: i <= idx ? Warna.laut : Colors.black26,
                     ),
                     title: Text(labelStatus[_urutan[i]]!,
@@ -184,7 +186,7 @@ class _StatusPageState extends State<StatusPage> {
                 OutlinedButton.icon(
                   onPressed: () => _buka(
                       'https://wa.me/${AppConfig.waAdmin}?text=${Uri.encodeComponent('Halo admin Jasa Suruh Nagi, saya mau tanya pesanan ${widget.orderId.substring(0, 8)}')}'),
-                  icon: const Icon(Icons.support_agent),
+                  icon: const Icon(Symbols.support_agent_rounded),
                   label: const Text('Hubungi admin lewat WhatsApp'),
                 ),
               if (status == 'menunggu' || status == 'diterima')
@@ -213,7 +215,7 @@ class _StatusPageState extends State<StatusPage> {
           const CircleAvatar(
             radius: 26,
             backgroundColor: Warna.lautMuda,
-            child: Icon(Icons.two_wheeler, color: Warna.laut, size: 30),
+            child: Icon(Symbols.two_wheeler_rounded, fill: 1, color: Warna.laut, size: 30),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -231,12 +233,12 @@ class _StatusPageState extends State<StatusPage> {
             IconButton.filledTonal(
               tooltip: 'Telepon',
               onPressed: () => _buka('tel:+${m.noHp}'),
-              icon: const Icon(Icons.call),
+              icon: const Icon(Symbols.call_rounded),
             ),
             IconButton.filledTonal(
               tooltip: 'WhatsApp',
               onPressed: () => _buka('https://wa.me/${m.noHp}'),
-              icon: const Icon(Icons.chat),
+              icon: const Icon(Symbols.chat_rounded),
             ),
           ],
         ],
@@ -264,7 +266,7 @@ class _StatusPageState extends State<StatusPage> {
                 height: 44,
                 child: Container(
                   decoration: const BoxDecoration(color: Warna.laut, shape: BoxShape.circle),
-                  child: const Icon(Icons.two_wheeler, color: Colors.white, size: 26),
+                  child: const Icon(Symbols.two_wheeler_rounded, fill: 1, color: Colors.white, size: 26),
                 ),
               ),
             ]),

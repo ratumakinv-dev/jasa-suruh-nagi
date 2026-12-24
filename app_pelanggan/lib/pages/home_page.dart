@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
@@ -14,11 +15,61 @@ import 'status_page.dart';
 
 /// Tampilan tiap layanan. Kode harus sama dengan tabel `layanan`.
 const _tampilan = {
-  'ojek': (Icons.two_wheeler_rounded, 'Ojek', Color(0xFF1E74D6), Color(0xFFE8F1FC)),
-  'antar': (Icons.inventory_2_rounded, 'Antar Barang', Color(0xFFE09A00), Color(0xFFFFF4D1)),
-  'beli': (Icons.shopping_basket_rounded, 'Titip Beli', Color(0xFF1F9D61), Color(0xFFE3F6EC)),
-  'suruh': (Icons.handshake_rounded, 'Suruh Bebas', Color(0xFF7B4FD6), Color(0xFFEFE8FC)),
+  'ojek': (Symbols.two_wheeler_rounded, 'Ojek', Color(0xFF1E74D6), Color(0xFFE8F1FC)),
+  'antar': (Symbols.package_2_rounded, 'Antar Barang', Color(0xFFE09A00), Color(0xFFFFF4D1)),
+  'beli': (Symbols.shopping_basket_rounded, 'Titip Beli', Color(0xFF1F9D61), Color(0xFFE3F6EC)),
+  'suruh': (Symbols.handshake_rounded, 'Suruh Bebas', Color(0xFF7B4FD6), Color(0xFFEFE8FC)),
 };
+
+/// Gradasi kotak ikon tiap layanan (terang → gelap).
+const _gradasiLayanan = {
+  'ojek': [Color(0xFF5AB0FF), Color(0xFF1E5FD6)],
+  'antar': [Color(0xFFFFCF4D), Color(0xFFF08C00)],
+  'beli': [Color(0xFF3EDC9A), Color(0xFF0F9A5E)],
+  'suruh': [Color(0xFFB596FF), Color(0xFF6A3BD9)],
+};
+
+/// Kotak ikon modern: gradasi, sudut membulat, kilau tipis, bayangan berwarna.
+class IkonLayanan extends StatelessWidget {
+  final String kode;
+  final double ukuran;
+  const IkonLayanan(this.kode, {super.key, this.ukuran = 62});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = _gradasiLayanan[kode] ?? const [Warna.lautTerang, Warna.laut];
+    final ikon = _tampilan[kode]?.$1 ?? Symbols.miscellaneous_services_rounded;
+    return Container(
+      width: ukuran,
+      height: ukuran,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: g),
+        borderRadius: BorderRadius.circular(ukuran * 0.34),
+        boxShadow: [BoxShadow(color: g.last.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 6))],
+      ),
+      child: Stack(
+        children: [
+          // kilau di sudut kiri atas
+          Positioned(
+            left: ukuran * 0.10,
+            top: ukuran * 0.08,
+            child: Container(
+              width: ukuran * 0.42,
+              height: ukuran * 0.22,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(ukuran),
+              ),
+            ),
+          ),
+          Center(
+            child: Icon(ikon, fill: 1, weight: 500, color: Colors.white, size: ukuran * 0.50),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Kerangka utama dengan menu bawah.
 class HomePage extends StatefulWidget {
@@ -75,17 +126,17 @@ class _HomePageState extends State<HomePage> {
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
           NavigationDestination(
-              icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Beranda'),
+              icon: Icon(Symbols.home_rounded), selectedIcon: Icon(Symbols.home_rounded, fill: 1, weight: 600), label: 'Beranda'),
           NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: Icon(Icons.receipt_long_rounded),
+              icon: Icon(Symbols.receipt_long_rounded),
+              selectedIcon: Icon(Symbols.receipt_long_rounded, fill: 1, weight: 600),
               label: 'Pesanan'),
           NavigationDestination(
-              icon: Icon(Icons.support_agent_outlined),
-              selectedIcon: Icon(Icons.support_agent_rounded),
+              icon: Icon(Symbols.support_agent_rounded),
+              selectedIcon: Icon(Symbols.support_agent_rounded, fill: 1, weight: 600),
               label: 'Bantuan'),
           NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Profil'),
+              icon: Icon(Symbols.person_rounded), selectedIcon: Icon(Symbols.person_rounded, fill: 1, weight: 600), label: 'Profil'),
         ],
       ),
     );
@@ -200,7 +251,7 @@ class _BerandaTabState extends State<BerandaTab> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: const [
-                  Icon(Icons.location_on_rounded, size: 14, color: Warna.kuning),
+                  Icon(Symbols.location_on_rounded, fill: 1, size: 15, color: Warna.kuning),
                   SizedBox(width: 3),
                   Text('Layanan di', style: TextStyle(color: Warna.redup, fontSize: 12)),
                 ]),
@@ -296,16 +347,7 @@ class _BerandaTabState extends State<BerandaTab> {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Column(
                     children: [
-                      Container(
-                        width: 62,
-                        height: 62,
-                        decoration: BoxDecoration(
-                          color: (_tampilan[l.kode]?.$4) ?? Warna.lautMuda,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Icon(_tampilan[l.kode]?.$1 ?? Icons.miscellaneous_services,
-                            color: _tampilan[l.kode]?.$3 ?? Warna.laut, size: 30),
-                      ),
+                      IkonLayanan(l.kode),
                       const SizedBox(height: 8),
                       Text(l.nama,
                           textAlign: TextAlign.center,
@@ -346,12 +388,7 @@ class _BerandaTabState extends State<BerandaTab> {
               ),
               child: Row(
                 children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(color: t?.$4 ?? Warna.lautMuda, borderRadius: BorderRadius.circular(14)),
-                    child: Icon(t?.$1 ?? Icons.history, color: t?.$3 ?? Warna.laut),
-                  ),
+                  IkonLayanan(o['layanan'] as String, ukuran: 46),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -386,9 +423,9 @@ class _BerandaTabState extends State<BerandaTab> {
 
   Widget _alasan() {
     const isi = [
-      (Icons.payments_rounded, 'Bayar tunai', 'Bayar langsung ke mitra setelah sampai.', Color(0xFFFFF4D1), Color(0xFFE09A00)),
-      (Icons.verified_user_rounded, 'Mitra terverifikasi', 'Setiap mitra diperiksa admin JSN.', Color(0xFFE3F6EC), Color(0xFF1F9D61)),
-      (Icons.my_location_rounded, 'Lacak langsung', 'Lihat posisi mitra di peta.', Color(0xFFE8F1FC), Color(0xFF1E74D6)),
+      (Symbols.payments_rounded, 'Bayar tunai', 'Bayar langsung ke mitra setelah sampai.', Color(0xFFFFF4D1), Color(0xFFE09A00)),
+      (Symbols.verified_user_rounded, 'Mitra terverifikasi', 'Setiap mitra diperiksa admin JSN.', Color(0xFFE3F6EC), Color(0xFF1F9D61)),
+      (Symbols.my_location_rounded, 'Lacak langsung', 'Lihat posisi mitra di peta.', Color(0xFFE8F1FC), Color(0xFF1E74D6)),
     ];
     return SizedBox(
       height: 132,
@@ -406,7 +443,12 @@ class _BerandaTabState extends State<BerandaTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(ikon, color: warna, size: 28),
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                  child: Icon(ikon, fill: 1, color: warna, size: 24),
+                ),
                 const Spacer(),
                 Text(judul, style: const TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
@@ -464,7 +506,7 @@ class _BantuanTab extends StatelessWidget {
             decoration: BoxDecoration(gradient: Warna.gradasi, borderRadius: BorderRadius.circular(22)),
             child: Row(
               children: [
-                const Icon(Icons.support_agent_rounded, color: Colors.white, size: 40),
+                const Icon(Symbols.support_agent_rounded, fill: 1, color: Colors.white, size: 40),
                 const SizedBox(width: 14),
                 const Expanded(
                   child: Text('Butuh bantuan?\nAdmin JSN siap membantu.',

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../theme.dart';
 
@@ -24,7 +25,8 @@ class PilihBintang extends StatelessWidget {
             tooltip: '$i bintang',
             onPressed: () => onPilih(i),
             icon: Icon(
-              i <= nilai ? Icons.star_rounded : Icons.star_outline_rounded,
+              Symbols.star_rounded,
+              fill: i <= nilai ? 1 : 0,
               color: i <= nilai ? const Color(0xFFF2A900) : Colors.black26,
             ),
           ),
@@ -47,7 +49,7 @@ class LabelRating extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.star_rounded, color: Color(0xFFF2A900), size: 18),
+        const Icon(Symbols.star_rounded, fill: 1, color: Color(0xFFF2A900), size: 18),
         const SizedBox(width: 2),
         Text('${rata!.toStringAsFixed(1)} ($jumlah)',
             style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -100,7 +102,7 @@ class _FormRatingState extends State<FormRating> {
       child: _selesai
           ? const Row(
               children: [
-                Icon(Icons.check_circle, color: Warna.laut),
+                Icon(Symbols.check_circle_rounded, color: Warna.laut),
                 SizedBox(width: 8),
                 Expanded(child: Text('Terima kasih atas penilaian Anda!')),
               ],

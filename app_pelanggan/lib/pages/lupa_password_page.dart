@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../services/auth.dart';
 import '../theme.dart';
@@ -60,7 +61,7 @@ class _LupaPasswordPageState extends State<LupaPasswordPage> {
               height: 64,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: Warna.lautMuda, borderRadius: BorderRadius.circular(20)),
-              child: const Icon(Icons.key_rounded, color: Warna.laut, size: 32),
+              child: const Icon(Symbols.key_rounded, color: Warna.laut, size: 32),
             ),
             const SizedBox(height: 18),
             const Text('Lupa password',
@@ -76,7 +77,7 @@ class _LupaPasswordPageState extends State<LupaPasswordPage> {
             KolomInput(
               controller: _email,
               hint: 'Email',
-              ikon: Icons.mail_outline_rounded,
+              ikon: Symbols.mail_rounded,
               keyboard: TextInputType.emailAddress,
               validator: Auth.cekEmail,
             ),
@@ -86,7 +87,7 @@ class _LupaPasswordPageState extends State<LupaPasswordPage> {
                 child: KolomInput(
                   controller: _kode,
                   hint: 'Kode dari email',
-                  ikon: Icons.pin_outlined,
+                  ikon: Symbols.pin_rounded,
                   keyboard: TextInputType.number,
                   autofill: const [AutofillHints.oneTimeCode],
                   validator: (v) => (v ?? '').trim().length < 6 ? 'Kode 6 digit' : null,
@@ -98,7 +99,7 @@ class _LupaPasswordPageState extends State<LupaPasswordPage> {
                 child: KolomInput(
                   controller: _sandi,
                   hint: 'Password baru',
-                  ikon: Icons.lock_outline_rounded,
+                  ikon: Symbols.lock_rounded,
                   sandi: true,
                   aksi: TextInputAction.done,
                   validator: Auth.cekSandi,

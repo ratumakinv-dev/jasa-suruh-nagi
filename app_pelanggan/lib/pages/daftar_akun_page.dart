@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../services/auth.dart';
 import '../theme.dart';
@@ -80,7 +81,7 @@ class _DaftarAkunPageState extends State<DaftarAkunPage> {
               child: KolomInput(
                 controller: _nama,
                 hint: 'Nama lengkap',
-                ikon: Icons.person_outline_rounded,
+                ikon: Symbols.person_rounded,
                 autofill: const [AutofillHints.name],
                 validator: (v) => (v ?? '').trim().isEmpty ? 'Nama wajib diisi' : null,
               ),
@@ -91,7 +92,7 @@ class _DaftarAkunPageState extends State<DaftarAkunPage> {
               child: KolomInput(
                 controller: _hp,
                 hint: 'Nomor HP / WhatsApp',
-                ikon: Icons.phone_iphone_rounded,
+                ikon: Symbols.phone_iphone_rounded,
                 keyboard: TextInputType.phone,
                 autofill: const [AutofillHints.telephoneNumber],
                 validator: (v) {
@@ -106,7 +107,7 @@ class _DaftarAkunPageState extends State<DaftarAkunPage> {
               child: KolomInput(
                 controller: _email,
                 hint: 'Email',
-                ikon: Icons.mail_outline_rounded,
+                ikon: Symbols.mail_rounded,
                 keyboard: TextInputType.emailAddress,
                 autofill: const [AutofillHints.email],
                 validator: Auth.cekEmail,
@@ -118,7 +119,7 @@ class _DaftarAkunPageState extends State<DaftarAkunPage> {
               child: KolomInput(
                 controller: _sandi,
                 hint: 'Password (min. 6 karakter)',
-                ikon: Icons.lock_outline_rounded,
+                ikon: Symbols.lock_rounded,
                 sandi: true,
                 autofill: const [AutofillHints.newPassword],
                 validator: Auth.cekSandi,
@@ -130,7 +131,7 @@ class _DaftarAkunPageState extends State<DaftarAkunPage> {
               child: KolomInput(
                 controller: _ulang,
                 hint: 'Ulangi password',
-                ikon: Icons.lock_reset_rounded,
+                ikon: Symbols.lock_reset_rounded,
                 sandi: true,
                 aksi: TextInputAction.done,
                 validator: (v) => v != _sandi.text ? 'Password tidak sama' : null,

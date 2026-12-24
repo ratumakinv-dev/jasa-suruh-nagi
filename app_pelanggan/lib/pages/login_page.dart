@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../services/api.dart';
 import '../services/auth.dart';
@@ -97,7 +98,7 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                         child: KolomInput(
                           controller: _email,
                           hint: 'Email',
-                          ikon: Icons.mail_outline_rounded,
+                          ikon: Symbols.mail_rounded,
                           keyboard: TextInputType.emailAddress,
                           autofill: const [AutofillHints.email],
                           validator: Auth.cekEmail,
@@ -109,7 +110,7 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                         child: KolomInput(
                           controller: _sandi,
                           hint: 'Password',
-                          ikon: Icons.lock_outline_rounded,
+                          ikon: Symbols.lock_rounded,
                           sandi: true,
                           aksi: TextInputAction.done,
                           autofill: const [AutofillHints.password],
