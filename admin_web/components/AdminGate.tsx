@@ -63,6 +63,7 @@ function Nav({ nama }: { nama: string }) {
     { href: "/", label: "Order" },
     { href: "/mitra", label: "Mitra" },
     { href: "/layanan", label: "Tarif" },
+    { href: "/laporan", label: "Laporan" },
   ];
   return (
     <header className="nav">
