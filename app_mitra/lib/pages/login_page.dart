@@ -73,7 +73,8 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
       body: SingleChildScrollView(
         child: Column(
           children: [
-            HeaderMasuk(tinggi: tinggiHeader, masuk: _masuk, slogan: _slogan),
+            HeaderMasuk(
+                tinggi: tinggiHeader, masuk: _masuk, slogan: _slogan, peran: 'APLIKASI MITRA', ikonPeran: Symbols.two_wheeler_rounded),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
               child: Form(

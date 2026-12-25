@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
+import '../kendaraan.dart';
 import '../services/api.dart';
 import '../services/lokasi.dart';
 import '../services/notif.dart';
@@ -923,7 +924,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
   Widget _tabProfil() {
     final atas = MediaQuery.paddingOf(context).top;
     final m = widget.awal;
-    final kendaraan = switch (m.kendaraan) { 'mobil' => 'Mobil', 'pickup' => 'Pick-up', _ => 'Motor' };
+    final kendaraan = kendaraanDari(m.kendaraan).label;
     String tgl(DateTime? d) {
       if (d == null) return '-';
       const bln = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -999,11 +1000,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
                           kode: 'ojek',
                           ukuran: 48,
                           warna: const [Warna.lautTerang, Warna.laut],
-                          ikon: switch (m.kendaraan) {
-                            'mobil' => Symbols.directions_car_rounded,
-                            'pickup' => Symbols.local_shipping_rounded,
-                            _ => Symbols.two_wheeler_rounded,
-                          },
+                          ikon: kendaraanDari(m.kendaraan).ikon,
                         ),
                         const SizedBox(width: 12),
                         Expanded(

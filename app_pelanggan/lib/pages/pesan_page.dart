@@ -278,7 +278,7 @@ class _PesanPageState extends State<PesanPage> {
                     offset: Offset(0, geser ? -.18 : 0),
                     child: PinLokasi(
                       warna: warnaPin,
-                      ikon: _langkah == 0 ? Symbols.person_pin_circle_rounded : Symbols.flag_rounded,
+                      ikon: _langkah == 0 ? Symbols.person_pin_circle_rounded : Symbols.sports_score_rounded,
                       label: geser ? null : (_langkah == 0 ? 'Jemput di sini' : 'Tujuan di sini'),
                     ),
                   ),

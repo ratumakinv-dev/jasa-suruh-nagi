@@ -40,6 +40,16 @@ export type Order = {
   jumlah_tawaran: number;
 };
 
+export const KENDARAAN: Record<string, string> = {
+  motor: "Motor",
+  motor_matic: "Motor matic",
+  bentor: "Bentor / roda tiga",
+  mobil: "Mobil",
+  minibus: "Minibus / travel",
+  pickup: "Pick-up",
+  truk: "Truk",
+};
+
 export type Mitra = {
   profile_id: string;
   nama: string;
@@ -56,6 +66,11 @@ export type Mitra = {
   foto_ktp?: string | null;
   foto_sim?: string | null;
   foto_kendaraan?: string | null;
+  foto_stnk?: string | null;
+  foto_pajak?: string | null;
+  merk_kendaraan?: string | null;
+  warna_kendaraan?: string | null;
+  tahun_kendaraan?: number | null;
   alasan_tolak?: string | null;
   diajukan_at?: string | null;
   diverifikasi_at?: string | null;

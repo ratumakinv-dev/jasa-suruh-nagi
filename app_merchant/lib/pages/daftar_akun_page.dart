@@ -73,7 +73,7 @@ class _DaftarAkunPageState extends State<DaftarAkunPage> {
             const SizedBox(height: 4),
             const Muncul(
               tunda: Duration(milliseconds: 60),
-              child: Text('Setelah ini, lengkapi data kendaraan Anda.', style: TextStyle(color: Warna.redup)),
+              child: Text('Setelah ini, lengkapi data toko & dokumen usaha Anda.', style: TextStyle(color: Warna.redup)),
             ),
             const SizedBox(height: 22),
             Muncul(

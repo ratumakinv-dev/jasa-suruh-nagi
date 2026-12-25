@@ -386,7 +386,8 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
             animation: _gerak,
             builder: (_, _) {
               final p = _posisiTampil;
-              return MarkerLayer(markers: [if (p != null) markerMotor(p)]);
+              final kiri = _posDari != null && _posKe != null && _posKe!.longitude < _posDari!.longitude;
+              return MarkerLayer(markers: [if (p != null) markerMotor(p, keKiri: kiri)]);
             },
           ),
         atribusiPeta,

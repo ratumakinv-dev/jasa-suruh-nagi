@@ -9,7 +9,7 @@ import '../widgets/ui.dart';
 import 'daftar_akun_page.dart';
 import 'lupa_password_page.dart';
 
-const _slogan = 'Terima order di sekitar\nAnda, kapan saja.';
+const _slogan = 'Jual makanan & minuman\nke pelanggan sekitar Anda.';
 const _sub = 'Masuk sebagai toko mitra Jasa Suruh Nagi.';
 
 class LoginPage extends StatefulWidget {
@@ -73,7 +73,8 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
       body: SingleChildScrollView(
         child: Column(
           children: [
-            HeaderMasuk(tinggi: tinggiHeader, masuk: _masuk, slogan: _slogan),
+            HeaderMasuk(
+                tinggi: tinggiHeader, masuk: _masuk, slogan: _slogan, peran: 'APLIKASI MERCHANT', ikonPeran: Symbols.storefront_rounded),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
               child: Form(

@@ -20,6 +20,14 @@ const kategoriToko = {
 };
 
 /// Toko milik pengguna yang login.
+/// Dokumen usaha (bucket privat "dokumen-usaha"; hanya pemilik & admin).
+const jenisDokumenUsaha = <({String kode, String label, String petunjuk})>[
+  (kode: 'izin', label: 'Izin / identitas usaha', petunjuk: 'NIB, SKU dari desa/kelurahan, atau surat izin usaha'),
+  (kode: 'pemilik', label: 'Foto diri pemilik', petunjuk: 'Foto wajah Anda sambil memegang KTP'),
+  (kode: 'ktp', label: 'KTP pemilik', petunjuk: 'Seluruh KTP terlihat jelas, tidak buram'),
+  (kode: 'tempat', label: 'Lokasi usaha', petunjuk: 'Tampak depan tempat usaha, papan nama terlihat'),
+];
+
 class Toko {
   final String id;
   final String nama;
@@ -33,6 +41,10 @@ class Toko {
   final bool buka;
   final String statusVerifikasi; // menunggu | disetujui | ditolak
   final String? alasanTolak;
+  /// Path dokumen usaha, kunci: lihat [jenisDokumenUsaha]
+  final Map<String, String?> dokumen;
+
+  bool get dokumenLengkap => jenisDokumenUsaha.every((d) => dokumen[d.kode] != null);
 
   Toko.dari(Map<String, dynamic> r)
       : id = r['id'] as String,
@@ -46,7 +58,8 @@ class Toko {
         jamBuka = r['jam_buka'] as String?,
         buka = (r['buka'] as bool?) ?? false,
         statusVerifikasi = r['status_verifikasi'] as String,
-        alasanTolak = r['alasan_tolak'] as String?;
+        alasanTolak = r['alasan_tolak'] as String?,
+        dokumen = {for (final d in jenisDokumenUsaha) d.kode: r['foto_${d.kode}'] as String?};
 }
 
 class Menu {
@@ -148,7 +161,8 @@ class Api {
 
   // ---------- Toko ----------
   static const _kolomToko =
-      'id, nama, kategori, deskripsi, no_hp, alamat, foto, jam_buka, buka, status_verifikasi, alasan_tolak, lokasi';
+      'id, nama, kategori, deskripsi, no_hp, alamat, foto, jam_buka, buka, status_verifikasi, alasan_tolak, lokasi, '
+      'foto_izin, foto_pemilik, foto_ktp, foto_tempat';
 
   static Future<Toko?> tokoSaya() async {
     final r = await supabase.from('merchant').select(_kolomToko).eq('pemilik_id', uid).maybeSingle();
@@ -170,6 +184,7 @@ class Api {
     required LatLng lokasi,
     String? foto,
     String? jamBuka,
+    required Map<String, String> dokumen,
     bool ajukanUlang = false,
   }) async {
     final data = {
@@ -181,6 +196,7 @@ class Api {
       'lokasi': keGeo(lokasi),
       'foto': foto,
       'jam_buka': jamBuka,
+      for (final e in dokumen.entries) 'foto_${e.key}': e.value,
     };
     if (id == null) {
       await supabase.from('merchant').insert({...data, 'pemilik_id': uid});
@@ -203,6 +219,21 @@ class Api {
         );
     return supabase.storage.from('merchant').getPublicUrl(path);
   }
+
+  /// Dokumen usaha ke bucket privat. Mengembalikan path-nya.
+  static Future<String> unggahDokumen(String jenis, Uint8List bytes) async {
+    final path = '$uid/$jenis-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await supabase.storage.from('dokumen-usaha').uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+        );
+    return path;
+  }
+
+  /// Link sementara (10 menit) untuk melihat dokumen sendiri.
+  static Future<String> linkDokumen(String path) =>
+      supabase.storage.from('dokumen-usaha').createSignedUrl(path, 600);
 
   // ---------- Menu ----------
   static Future<List<Menu>> daftarMenu(String tokoId) async {

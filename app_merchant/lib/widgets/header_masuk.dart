@@ -10,12 +10,17 @@ class HeaderMasuk extends StatelessWidget {
   final Animation<double> masuk;
   final String slogan;
   final Widget? kiriAtas;
+  /// Keterangan aplikasi di bawah merek, mis. 'MITRA' / 'MERCHANT'.
+  final String? peran;
+  final IconData? ikonPeran;
   const HeaderMasuk({
     super.key,
     required this.tinggi,
     required this.masuk,
     required this.slogan,
     this.kiriAtas,
+    this.peran,
+    this.ikonPeran,
   });
 
   @override
@@ -80,6 +85,28 @@ class HeaderMasuk extends StatelessWidget {
                         children: [
                           if (kiriAtas != null) ...[kiriAtas!, const SizedBox(height: 8)],
                           const MerekJsn(ukuran: 34),
+                          if (peran != null) ...[
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.fromLTRB(10, 5, 12, 5),
+                              decoration: BoxDecoration(
+                                color: Warna.kuning,
+                                borderRadius: BorderRadius.circular(30),
+                              ),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                if (ikonPeran != null) ...[
+                                  Icon(ikonPeran, size: 16, color: Warna.navy),
+                                  const SizedBox(width: 5),
+                                ],
+                                Text(peran!,
+                                    style: const TextStyle(
+                                        color: Warna.navy,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 1.2)),
+                              ]),
+                            ),
+                          ],
                           const SizedBox(height: 10),
                           Text(
                             slogan,

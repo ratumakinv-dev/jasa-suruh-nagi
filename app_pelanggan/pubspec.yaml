@@ -69,6 +69,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/splash_motor.png
+    - assets/peta_motor.png
     - assets/splash_teks.png
   fonts:
     - family: DMSans

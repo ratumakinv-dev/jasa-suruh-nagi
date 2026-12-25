@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../kendaraan.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/hapus_akun.dart';
@@ -37,11 +38,6 @@ const _langkah = [
   ('Kirim', Symbols.task_alt_rounded),
 ];
 
-const _kendaraan = [
-  ('motor', 'Motor', Symbols.two_wheeler_rounded, 'Ojek & antar kecil'),
-  ('mobil', 'Mobil', Symbols.directions_car_rounded, 'Penumpang & belanja'),
-  ('pickup', 'Pick-up', Symbols.local_shipping_rounded, 'Barang besar'),
-];
 
 class _DaftarPageState extends State<DaftarPage> {
   final _halaman = PageController();
@@ -50,6 +46,9 @@ class _DaftarPageState extends State<DaftarPage> {
   final _nama = TextEditingController();
   final _hp = TextEditingController();
   final _plat = TextEditingController();
+  final _merk = TextEditingController();
+  final _warna = TextEditingController();
+  final _tahun = TextEditingController();
   final _picker = ImagePicker();
   final _foto = {for (final d in jenisDokumen) d.kode: _Foto()};
   String _jenis = 'motor';
@@ -78,6 +77,9 @@ class _DaftarPageState extends State<DaftarPage> {
     if (a != null) {
       _jenis = a.kendaraan;
       _plat.text = a.plat ?? '';
+      _merk.text = a.merk ?? '';
+      _warna.text = a.warna ?? '';
+      _tahun.text = a.tahun?.toString() ?? '';
       for (final e in a.foto.entries) {
         final path = e.value;
         if (path == null) continue;
@@ -304,6 +306,9 @@ class _DaftarPageState extends State<DaftarPage> {
         noHp: _rapikanHp(_hp.text),
         kendaraan: _jenis,
         plat: _plat.text.trim().toUpperCase(),
+        merk: _merk.text.trim(),
+        warna: _warna.text.trim(),
+        tahun: int.parse(_tahun.text.trim()),
         foto: {for (final e in _foto.entries) e.key: e.value.path!},
         ajukanUlang: _perbaiki,
       );
@@ -502,21 +507,61 @@ class _DaftarPageState extends State<DaftarPage> {
         children: [
           _label('Jenis kendaraan', 'Pilih kendaraan yang dipakai untuk order'),
           const SizedBox(height: 4),
-          for (final k in _kendaraan)
+          for (final k in jenisKendaraan)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: _KartuPilih(
-                ikon: k.$3,
-                judul: k.$2,
-                sub: k.$4,
-                dipilih: _jenis == k.$1,
+                ikon: k.ikon,
+                judul: k.label,
+                sub: k.sub,
+                dipilih: _jenis == k.kode,
                 onTap: () {
                   HapticFeedback.selectionClick();
-                  setState(() => _jenis = k.$1);
+                  setState(() => _jenis = k.kode);
                 },
               ),
             ),
           const SizedBox(height: 8),
+          _label('Merk & tipe', 'Contoh: Honda Vario 125, Toyota Avanza'),
+          TextFormField(
+            controller: _merk,
+            textCapitalization: TextCapitalization.words,
+            decoration: _dekor(Symbols.badge_rounded, 'Merk & tipe kendaraan'),
+            validator: (v) => (v ?? '').trim().length < 3 ? 'Tulis merk & tipe kendaraan' : null,
+          ),
+          const SizedBox(height: 12),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              flex: 3,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _label('Warna', 'Sesuai STNK'),
+                TextFormField(
+                  controller: _warna,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: _dekor(Symbols.palette_rounded, 'Hitam'),
+                  validator: (v) => (v ?? '').trim().length < 3 ? 'Tulis warna' : null,
+                ),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _label('Tahun', 'Pembuatan'),
+                TextFormField(
+                  controller: _tahun,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+                  decoration: _dekor(Symbols.calendar_month_rounded, '2020'),
+                  validator: (v) {
+                    final t = int.tryParse((v ?? '').trim());
+                    return (t == null || t < 1980 || t > DateTime.now().year + 1) ? 'Tahun salah' : null;
+                  },
+                ),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 12),
           _label('Nomor plat', 'Sesuai STNK'),
           TextFormField(
             controller: _plat,
@@ -545,12 +590,12 @@ class _DaftarPageState extends State<DaftarPage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: _fotoSiap == 4 ? const Color(0xFFE3F7EE) : Warna.lautMuda,
+                color: _fotoSiap == jenisDokumen.length ? const Color(0xFFE3F7EE) : Warna.lautMuda,
                 borderRadius: BorderRadius.circular(99),
               ),
-              child: Text('$_fotoSiap/4',
+              child: Text('$_fotoSiap/${jenisDokumen.length}',
                   style: TextStyle(
-                      fontWeight: FontWeight.w800, color: _fotoSiap == 4 ? const Color(0xFF0B6B47) : Warna.laut)),
+                      fontWeight: FontWeight.w800, color: _fotoSiap == jenisDokumen.length ? const Color(0xFF0B6B47) : Warna.laut)),
             ),
           ],
         ),
@@ -597,7 +642,7 @@ class _DaftarPageState extends State<DaftarPage> {
 
   // ----- Langkah 4 -----
   Widget _langkahKirim() {
-    final k = _kendaraan.firstWhere((e) => e.$1 == _jenis, orElse: () => _kendaraan.first);
+    final k = kendaraanDari(_jenis);
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
       children: [
@@ -619,19 +664,21 @@ class _DaftarPageState extends State<DaftarPage> {
         ]),
         const SizedBox(height: 10),
         _kartuRingkas('Kendaraan', 1, [
-          _barisRingkas(k.$3, k.$2),
+          _barisRingkas(k.ikon, k.label),
+          _barisRingkas(Symbols.badge_rounded,
+              '${_merk.text.trim()} · ${_warna.text.trim()} · ${_tahun.text.trim()}'),
           _barisRingkas(Symbols.pin_rounded, _plat.text.trim().toUpperCase()),
         ]),
         const SizedBox(height: 10),
         _kartuRingkas('Dokumen', 2, [
           const SizedBox(height: 4),
-          Row(
-            children: [
-              for (var i = 0; i < jenisDokumen.length; i++) ...[
-                Expanded(child: _MiniFoto(foto: _foto[jenisDokumen[i].kode]!)),
-                if (i < jenisDokumen.length - 1) const SizedBox(width: 8),
-              ],
-            ],
+          GridView.count(
+            crossAxisCount: 3,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            children: [for (final d in jenisDokumen) _MiniFoto(foto: _foto[d.kode]!)],
           ),
         ]),
         const SizedBox(height: 14),

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { sb, linkWa, waktu, type Mitra } from "@/lib/supabase";
+import { sb, linkWa, waktu, KENDARAAN, type Mitra } from "@/lib/supabase";
 import PeriksaMitra from "@/components/PeriksaMitra";
 
 export default function HalamanMitra() {
@@ -58,7 +58,7 @@ export default function HalamanMitra() {
               <tr key={m.profile_id}>
                 <td><strong>{m.nama}</strong></td>
                 <td>{m.no_hp}</td>
-                <td>{m.kendaraan}</td>
+                <td>{KENDARAAN[m.kendaraan] ?? m.kendaraan}</td>
                 <td>{m.plat ?? "-"}</td>
                 <td>
                   {m.rating_rata != null ? (
@@ -75,7 +75,7 @@ export default function HalamanMitra() {
                   <button className="garis kecil" onClick={() => setPeriksa(m)}>
                     Periksa{" "}
                     <span className="redup">
-                      ({[m.foto_diri, m.foto_ktp, m.foto_sim, m.foto_kendaraan].filter(Boolean).length}/4)
+                      ({[m.foto_diri, m.foto_ktp, m.foto_sim, m.foto_stnk, m.foto_pajak, m.foto_kendaraan].filter(Boolean).length}/6)
                     </span>
                   </button>
                 </td>
@@ -152,9 +152,11 @@ function TambahMitra({ onSelesai }: { onSelesai: () => void }) {
         <label>
           Kendaraan
           <select value={kendaraan} onChange={(e) => setKendaraan(e.target.value)}>
-            <option value="motor">Motor</option>
-            <option value="mobil">Mobil</option>
-            <option value="pickup">Pick-up</option>
+            {Object.entries(KENDARAAN).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
           </select>
         </label>
         <label>Plat<input value={plat} onChange={(e) => setPlat(e.target.value)} placeholder="EB 1234 XX" /></label>

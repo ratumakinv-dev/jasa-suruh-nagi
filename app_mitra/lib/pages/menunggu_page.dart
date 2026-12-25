@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
+import '../kendaraan.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../widgets/hapus_akun.dart';
@@ -142,18 +143,25 @@ class _MenungguPageState extends State<MenungguPage> with SingleTickerProviderSt
                         ),
                       ]),
                       Row(children: [
-                        const Icon(Symbols.two_wheeler_rounded, color: Warna.laut, fill: 1),
+                        Icon(kendaraanDari(widget.mitra.kendaraan).ikon, color: Warna.laut, fill: 1),
                         const SizedBox(width: 10),
-                        Text('${widget.mitra.kendaraan} · ${widget.mitra.plat ?? '-'}',
-                            style: const TextStyle(fontWeight: FontWeight.w700, color: Warna.teks)),
+                        Expanded(
+                          child: Text(
+                              '${kendaraanDari(widget.mitra.kendaraan).label} · ${widget.mitra.plat ?? '-'}'
+                              '${widget.mitra.merk == null ? '' : '\n${widget.mitra.merk}'}',
+                              style: const TextStyle(fontWeight: FontWeight.w700, color: Warna.teks)),
+                        ),
                       ]),
                       const SizedBox(height: 12),
-                      Row(children: [
-                        for (var i = 0; i < jenisDokumen.length; i++) ...[
-                          Expanded(child: _mini(jenisDokumen[i].kode, jenisDokumen[i].label)),
-                          if (i < jenisDokumen.length - 1) const SizedBox(width: 8),
-                        ],
-                      ]),
+                      GridView.count(
+                        crossAxisCount: 3,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 8,
+                        childAspectRatio: .85,
+                        children: [for (final d in jenisDokumen) _mini(d.kode, d.label)],
+                      ),
                     ],
                   )),
                   const SizedBox(height: 20),

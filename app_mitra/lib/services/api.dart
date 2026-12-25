@@ -16,10 +16,12 @@ class DataMitra {
   final String statusVerifikasi; // menunggu | disetujui | ditolak
   final bool aktif;
   final String? alasanTolak;
-  /// Path foto di bucket dokumen-mitra, kunci: diri | ktp | sim | kendaraan
+  final String? merk, warna;
+  final int? tahun;
+  /// Path foto di bucket dokumen-mitra, kunci: lihat [jenisDokumen]
   final Map<String, String?> foto;
   DataMitra(this.kendaraan, this.plat, this.statusVerifikasi, this.aktif,
-      {this.alasanTolak, this.foto = const {}});
+      {this.alasanTolak, this.merk, this.warna, this.tahun, this.foto = const {}});
 }
 
 /// Jenis foto dokumen pendaftaran mitra.
@@ -27,7 +29,9 @@ const jenisDokumen = <({String kode, String label, String petunjuk})>[
   (kode: 'diri', label: 'Foto wajah + KTP', petunjuk: 'Foto diri Anda sambil memegang KTP di samping wajah'),
   (kode: 'ktp', label: 'KTP', petunjuk: 'Seluruh KTP terlihat jelas, tidak buram'),
   (kode: 'sim', label: 'SIM', petunjuk: 'SIM yang masih berlaku, sesuai jenis kendaraan'),
-  (kode: 'kendaraan', label: 'Kendaraan', petunjuk: 'Kendaraan dari samping, plat nomor terlihat'),
+  (kode: 'stnk', label: 'STNK', petunjuk: 'STNK kendaraan, nama & nomor plat terbaca'),
+  (kode: 'pajak', label: 'Bukti pajak', petunjuk: 'Lembar pajak / tanda lunas pajak kendaraan tahun ini'),
+  (kode: 'kendaraan', label: 'Kendaraan lengkap', petunjuk: 'Kendaraan dari samping: plat, spion, lampu & helm terlihat'),
 ];
 
 class Tawaran {
@@ -167,7 +171,8 @@ class Api {
     final r = await supabase
         .from('mitra')
         .select('kendaraan, plat, status_verifikasi, aktif, alasan_tolak, '
-            'foto_diri, foto_ktp, foto_sim, foto_kendaraan')
+            'merk_kendaraan, warna_kendaraan, tahun_kendaraan, '
+            '${jenisDokumen.map((d) => 'foto_${d.kode}').join(', ')}')
         .eq('profile_id', uid)
         .maybeSingle();
     if (r == null) return null;
@@ -177,6 +182,9 @@ class Api {
       r['status_verifikasi'] as String,
       r['aktif'] as bool,
       alasanTolak: r['alasan_tolak'] as String?,
+      merk: r['merk_kendaraan'] as String?,
+      warna: r['warna_kendaraan'] as String?,
+      tahun: r['tahun_kendaraan'] as int?,
       foto: {for (final d in jenisDokumen) d.kode: r['foto_${d.kode}'] as String?},
     );
   }
@@ -201,6 +209,9 @@ class Api {
     required String noHp,
     required String kendaraan,
     required String plat,
+    required String merk,
+    required String warna,
+    required int tahun,
     required Map<String, String> foto,
     bool ajukanUlang = false,
   }) async {
@@ -210,6 +221,9 @@ class Api {
       'profile_id': uid,
       'kendaraan': kendaraan,
       'plat': plat,
+      'merk_kendaraan': merk,
+      'warna_kendaraan': warna,
+      'tahun_kendaraan': tahun,
       for (final e in foto.entries) 'foto_${e.key}': e.value,
     }, onConflict: 'profile_id');
     if (ajukanUlang) await supabase.rpc('ajukan_ulang_verifikasi');

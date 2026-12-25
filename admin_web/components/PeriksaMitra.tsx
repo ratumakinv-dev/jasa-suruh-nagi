@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { sb, linkWa, waktu, type Mitra } from "@/lib/supabase";
+import { sb, linkWa, waktu, KENDARAAN, type Mitra } from "@/lib/supabase";
 
 const DOKUMEN: { kolom: keyof Mitra; label: string }[] = [
   { kolom: "foto_diri", label: "Wajah + KTP" },
   { kolom: "foto_ktp", label: "KTP" },
   { kolom: "foto_sim", label: "SIM" },
-  { kolom: "foto_kendaraan", label: "Kendaraan (plat terlihat)" },
+  { kolom: "foto_stnk", label: "STNK" },
+  { kolom: "foto_pajak", label: "Bukti pajak kendaraan" },
+  { kolom: "foto_kendaraan", label: "Kendaraan & kelengkapan" },
 ];
 
 const ALASAN_CEPAT = [
@@ -15,6 +17,7 @@ const ALASAN_CEPAT = [
   "Foto wajah tidak jelas atau tidak memegang KTP",
   "SIM tidak berlaku / tidak sesuai kendaraan",
   "Plat kendaraan tidak terlihat atau berbeda",
+  "STNK tidak sesuai / pajak kendaraan mati",
   "Nama tidak sesuai KTP",
 ];
 
@@ -80,7 +83,13 @@ export default function PeriksaMitra({
           <div>
             <h2 style={{ margin: 0 }}>{mitra.nama}</h2>
             <span className="redup">
-              {mitra.kendaraan} · {mitra.plat ?? "tanpa plat"} · {mitra.no_hp ?? "-"}
+              {KENDARAAN[mitra.kendaraan] ?? mitra.kendaraan} · {mitra.plat ?? "tanpa plat"} · {mitra.no_hp ?? "-"}
+              {mitra.merk_kendaraan && (
+                <>
+                  <br />
+                  {mitra.merk_kendaraan} · {mitra.warna_kendaraan ?? "-"} · {mitra.tahun_kendaraan ?? "-"}
+                </>
+              )}
               {mitra.diajukan_at && <> · diajukan {waktu(mitra.diajukan_at)}</>}
             </span>
           </div>

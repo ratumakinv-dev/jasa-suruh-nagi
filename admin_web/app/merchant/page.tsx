@@ -15,6 +15,10 @@ type Toko = {
   buka: boolean;
   status_verifikasi: "menunggu" | "disetujui" | "ditolak";
   alasan_tolak: string | null;
+  foto_izin: string | null;
+  foto_pemilik: string | null;
+  foto_ktp: string | null;
+  foto_tempat: string | null;
   dibuat_at: string;
   pemilik: { nama: string | null } | null;
   menu: { count: number }[];
@@ -23,7 +27,13 @@ type Toko = {
 type Menu = { id: number; nama: string; harga: number; foto: string | null; tersedia: boolean; kategori: string | null };
 
 const KATEGORI: Record<string, string> = { makanan: "Makanan", minuman: "Minuman", kue: "Kue & jajanan", lainnya: "Lainnya" };
-const ALASAN = ["Foto toko kurang jelas", "Lokasi di peta tidak sesuai", "Nomor HP tidak bisa dihubungi", "Data toko belum lengkap"];
+const DOKUMEN_USAHA: { kolom: "foto_izin" | "foto_pemilik" | "foto_ktp" | "foto_tempat"; label: string }[] = [
+  { kolom: "foto_izin", label: "Izin / identitas usaha" },
+  { kolom: "foto_pemilik", label: "Foto diri pemilik" },
+  { kolom: "foto_ktp", label: "KTP pemilik" },
+  { kolom: "foto_tempat", label: "Lokasi / tempat usaha" },
+];
+const ALASAN = ["Foto izin usaha tidak jelas", "KTP tidak sesuai dengan pemilik", "Foto toko kurang jelas", "Lokasi di peta tidak sesuai", "Nomor HP tidak bisa dihubungi", "Data toko belum lengkap"];
 
 export default function HalamanMerchant() {
   const [list, setList] = useState<Toko[]>([]);
@@ -35,7 +45,7 @@ export default function HalamanMerchant() {
     const { data, error } = await sb()
       .from("merchant")
       .select(
-        "id, nama, kategori, deskripsi, no_hp, alamat, foto, jam_buka, buka, status_verifikasi, alasan_tolak, dibuat_at, pemilik:profiles!merchant_pemilik_id_fkey(nama), menu(count)",
+        "id, nama, kategori, deskripsi, no_hp, alamat, foto, jam_buka, buka, status_verifikasi, alasan_tolak, foto_izin, foto_pemilik, foto_ktp, foto_tempat, dibuat_at, pemilik:profiles!merchant_pemilik_id_fkey(nama), menu(count)",
       )
       .order("dibuat_at", { ascending: false });
     if (error) setGalat(error.message);
@@ -136,6 +146,21 @@ function PeriksaToko({ toko, onTutup, onSelesai }: { toko: Toko; onTutup: () => 
   const [alasan, setAlasan] = useState(toko.alasan_tolak ?? "");
   const [proses, setProses] = useState(false);
   const [galat, setGalat] = useState("");
+  const [dok, setDok] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const path = DOKUMEN_USAHA.map((d) => toko[d.kolom]).filter((p): p is string => !!p);
+    if (path.length)
+      sb()
+        .storage.from("dokumen-usaha")
+        .createSignedUrls(path, 600)
+        .then(({ data, error }) => {
+          if (error) setGalat("Gagal memuat dokumen: " + error.message);
+          const peta: Record<string, string> = {};
+          for (const d of data ?? []) if (d.path && d.signedUrl) peta[d.path] = d.signedUrl;
+          setDok(peta);
+        });
+  }, [toko]);
 
   useEffect(() => {
     sb()
@@ -203,6 +228,29 @@ function PeriksaToko({ toko, onTutup, onSelesai }: { toko: Toko; onTutup: () => 
             </a>
           )}
         </p>
+        <strong>Dokumen usaha</strong>
+        {!DOKUMEN_USAHA.every((d) => toko[d.kolom]) && (
+          <p className="galat" style={{ marginTop: 6 }}>Dokumen belum lengkap.</p>
+        )}
+        <div className="grid-dokumen">
+          {DOKUMEN_USAHA.map((d) => {
+            const path = toko[d.kolom];
+            const src = path ? dok[path] : undefined;
+            return (
+              <figure key={d.kolom}>
+                {src ? (
+                  <a href={src} target="_blank" rel="noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={src} alt={d.label} />
+                  </a>
+                ) : (
+                  <div className="kosong-foto">{path ? "Memuat…" : "Belum diunggah"}</div>
+                )}
+                <figcaption>{d.label}</figcaption>
+              </figure>
+            );
+          })}
+        </div>
         <strong>Menu ({menu.length})</strong>
         <div className="grid-dokumen">
           {menu.map((m) => (

@@ -30,6 +30,7 @@ flutter:
   assets:
     - assets/tawaran.wav
     - assets/splash_motor.png
+    - assets/peta_motor.png
     - assets/splash_teks.png
   fonts:
     - family: DMSans

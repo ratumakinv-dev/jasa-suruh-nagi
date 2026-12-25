@@ -102,6 +102,9 @@ class _GerbangTokoState extends State<GerbangToko> {
         final t = snap.data;
         if (t == null) return DaftarTokoPage(onSelesai: _muatUlang);
         if (t.statusVerifikasi == 'ditolak') return DaftarTokoPage(awal: t, onSelesai: _muatUlang);
+        if (t.statusVerifikasi == 'menunggu' && !t.dokumenLengkap) {
+          return DaftarTokoPage(awal: t, onSelesai: _muatUlang);
+        }
         if (t.statusVerifikasi == 'menunggu') return MenungguPage(toko: t, onMuatUlang: _muatUlang);
         return BerandaPage(key: ValueKey(t.id), awal: t, onMuatUlang: _muatUlang);
       },

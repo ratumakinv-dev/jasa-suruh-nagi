@@ -11,6 +11,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../config.dart';
 import '../services/api.dart';
 import '../theme.dart';
+import '../widgets/foto_dokumen.dart';
+import '../widgets/pin_lokasi.dart';
 import '../widgets/hapus_akun.dart';
 import '../widgets/ui.dart';
 
@@ -30,6 +32,7 @@ class DaftarTokoPage extends StatefulWidget {
 const _langkah = [
   ('Info toko', Symbols.storefront_rounded),
   ('Lokasi', Symbols.location_on_rounded),
+  ('Dokumen', Symbols.verified_rounded),
   ('Kirim', Symbols.task_alt_rounded),
 ];
 
@@ -52,9 +55,11 @@ class _DaftarTokoPageState extends State<DaftarTokoPage> {
   int _ke = 0;
   bool _setuju = false;
   bool _kirim = false;
+  final _dok = {for (final d in jenisDokumenUsaha) d.kode: FotoDok()};
 
   bool get _baru => widget.awal == null;
   bool get _perbaiki => widget.awal?.statusVerifikasi == 'ditolak';
+  int get _dokSiap => _dok.values.where((f) => f.path != null).length;
 
   @override
   void initState() {
@@ -73,6 +78,14 @@ class _DaftarTokoPageState extends State<DaftarTokoPage> {
         _lokasiDipilih = true;
       }
       _setuju = true;
+      for (final e in a.dokumen.entries) {
+        final path = e.value;
+        if (path == null) continue;
+        _dok[e.key]!.path = path;
+        Api.linkDokumen(path).then((l) {
+          if (mounted) setState(() => _dok[e.key]!.link = l);
+        }).catchError((_) {});
+      }
     } else {
       Api.profilSaya().then((p) {
         if (p != null && mounted && _hp.text.isEmpty) {
@@ -166,6 +179,48 @@ class _DaftarTokoPageState extends State<DaftarTokoPage> {
     }
   }
 
+  Future<void> _ambilDokumen(String jenis) async {
+    final sumber = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Symbols.photo_camera_rounded, fill: 1, color: Warna.laut),
+            title: const Text('Ambil foto'),
+            onTap: () => Navigator.pop(c, ImageSource.camera),
+          ),
+          ListTile(
+            leading: const Icon(Symbols.photo_library_rounded, fill: 1, color: Warna.laut),
+            title: const Text('Pilih dari galeri'),
+            onTap: () => Navigator.pop(c, ImageSource.gallery),
+          ),
+        ]),
+      ),
+    );
+    if (sumber == null) return;
+    final file = await ImagePicker().pickImage(source: sumber, maxWidth: 1600, maxHeight: 1600, imageQuality: 75);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    final f = _dok[jenis]!;
+    setState(() {
+      f.bytes = bytes;
+      f.mengunggah = true;
+    });
+    try {
+      final path = await Api.unggahDokumen(jenis, bytes);
+      if (mounted) setState(() => f.path = path);
+      HapticFeedback.selectionClick();
+    } catch (e) {
+      if (mounted) {
+        setState(() => f.bytes = null);
+        _pesan('Foto gagal diunggah: $e');
+      }
+    } finally {
+      if (mounted) setState(() => f.mengunggah = false);
+    }
+  }
+
   void _keLangkah(int i) {
     FocusScope.of(context).unfocus();
     setState(() => _ke = i);
@@ -191,6 +246,16 @@ class _DaftarTokoPageState extends State<DaftarTokoPage> {
           return;
         }
       case 2:
+        if (_dok.values.any((f) => f.mengunggah)) {
+          _pesan('Tunggu foto selesai diunggah.');
+          return;
+        }
+        final kurang = jenisDokumenUsaha.where((d) => _dok[d.kode]!.path == null).map((d) => d.label);
+        if (kurang.isNotEmpty) {
+          _pesan('Lengkapi foto: ${kurang.join(', ')}');
+          return;
+        }
+      case 3:
         _simpan();
         return;
     }
@@ -211,6 +276,7 @@ class _DaftarTokoPageState extends State<DaftarTokoPage> {
         lokasi: _lokasi,
         foto: _foto,
         jamBuka: _jam.text.trim().isEmpty ? null : _jam.text.trim(),
+        dokumen: {for (final e in _dok.entries) e.key: e.value.path!},
         ajukanUlang: _perbaiki,
       );
       HapticFeedback.mediumImpact();
@@ -238,7 +304,7 @@ class _DaftarTokoPageState extends State<DaftarTokoPage> {
               child: PageView(
                 controller: _halaman,
                 physics: const NeverScrollableScrollPhysics(),
-                children: [_langkahInfo(), _langkahLokasi(), _langkahKirim()],
+                children: [_langkahInfo(), _langkahLokasi(), _langkahDokumen(), _langkahKirim()],
               ),
             ),
             _barBawah(),
@@ -269,7 +335,7 @@ class _DaftarTokoPageState extends State<DaftarTokoPage> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(judul, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
-                Text('Langkah ${_ke + 1} dari 3 · ${_langkah[_ke].$1}',
+                Text('Langkah ${_ke + 1} dari ${_langkah.length} · ${_langkah[_ke].$1}',
                     style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
               ]),
             ),
@@ -335,12 +401,12 @@ class _DaftarTokoPageState extends State<DaftarTokoPage> {
           ],
           Expanded(
             child: TombolGradasi(
-              label: _ke < 2
+              label: _ke < 3
                   ? 'Lanjut'
                   : (_baru ? 'Kirim pendaftaran' : (_perbaiki ? 'Ajukan ulang' : 'Simpan perubahan')),
-              ikon: _ke < 2 ? Symbols.arrow_forward_rounded : Symbols.send_rounded,
+              ikon: _ke < 3 ? Symbols.arrow_forward_rounded : Symbols.send_rounded,
               memuat: _kirim,
-              onPressed: _kirim || (_ke == 2 && !_setuju) ? null : _lanjut,
+              onPressed: _kirim || (_ke == 3 && !_setuju) ? null : _lanjut,
             ),
           ),
         ]),
@@ -502,8 +568,12 @@ class _DaftarTokoPageState extends State<DaftarTokoPage> {
                 const IgnorePointer(
                   child: Center(
                     child: Padding(
-                      padding: EdgeInsets.only(bottom: 40),
-                      child: Icon(Symbols.location_on_rounded, size: 46, color: Warna.tenun, fill: 1),
+                      padding: EdgeInsets.only(bottom: PinLokasi.tinggi),
+                      child: SizedBox(
+                        width: PinLokasi.lebar,
+                        height: PinLokasi.tinggi,
+                        child: PinLokasi(warna: Warna.tenun, ikon: Symbols.storefront_rounded, label: 'Toko Anda'),
+                      ),
                     ),
                   ),
                 ),
@@ -548,6 +618,65 @@ class _DaftarTokoPageState extends State<DaftarTokoPage> {
   }
 
   // ----- Langkah 3: kirim -----
+  Widget _langkahDokumen() {
+    final n = jenisDokumenUsaha.length;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+      children: [
+        Row(children: [
+          const Expanded(
+            child: Text('Dokumen usaha',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Warna.teks)),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: _dokSiap == n ? const Color(0xFFE3F7EE) : Warna.lautMuda,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Text('$_dokSiap/$n',
+                style: TextStyle(
+                    fontWeight: FontWeight.w800, color: _dokSiap == n ? const Color(0xFF0B6B47) : Warna.laut)),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: Warna.kuningMuda, borderRadius: BorderRadius.circular(16)),
+          child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Symbols.lock_rounded, color: Color(0xFFB98500), fill: 1),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Dokumen ini hanya dilihat admin JSN untuk memastikan usaha Anda benar ada. '
+                'Belum punya NIB? Surat keterangan usaha dari desa/kelurahan juga boleh.',
+                style: TextStyle(color: Color(0xFF6B4E00), height: 1.35),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: .8,
+          children: [
+            for (final d in jenisDokumenUsaha)
+              KotakFoto(
+                label: d.label,
+                petunjuk: d.petunjuk,
+                foto: _dok[d.kode]!,
+                onTap: _kirim ? null : () => _ambilDokumen(d.kode),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _langkahKirim() {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
@@ -573,9 +702,19 @@ class _DaftarTokoPageState extends State<DaftarTokoPage> {
                 const Divider(height: 22),
                 _baris(Symbols.signpost_rounded, _alamat.text.trim()),
                 _baris(Symbols.call_rounded, _hp.text.trim()),
-                Row(children: [
+                const SizedBox(height: 8),
+                GridView.count(
+                  crossAxisCount: 4,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  children: [for (final d in jenisDokumenUsaha) MiniFoto(foto: _dok[d.kode]!)],
+                ),
+                Wrap(children: [
                   TextButton(onPressed: () => _keLangkah(0), child: const Text('Ubah info')),
                   TextButton(onPressed: () => _keLangkah(1), child: const Text('Ubah lokasi')),
+                  TextButton(onPressed: () => _keLangkah(2), child: const Text('Ubah dokumen')),
                 ]),
               ]),
             ),

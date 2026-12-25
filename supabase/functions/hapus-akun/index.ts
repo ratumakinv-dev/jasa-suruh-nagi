@@ -2,7 +2,7 @@
 // Pengguna yang login menghapus akunnya sendiri (wajib Google Play).
 //   1. Periksa token login pengguna.
 //   2. _siapkan_hapus_akun(): tolak bila ada order berjalan, lalu kosongkan data pribadi.
-//   3. Hapus foto dokumen mitra di bucket "dokumen-mitra/<user_id>/".
+//   3. Hapus foto dokumen pribadi di bucket "dokumen-mitra/<user_id>/" dan "dokumen-usaha/<user_id>/".
 //   4. Hapus akun login (soft delete: baris tetap ada agar riwayat order tidak rusak,
 //      tetapi email/Google terlepas dan tidak bisa dipakai login lagi).
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -52,13 +52,15 @@ Deno.serve(async (req) => {
   const { error: eSiap } = await admin.rpc("_siapkan_hapus_akun", { p_user: id });
   if (eSiap) return jawab({ galat: eSiap.message }, 409);
 
-  // 3. Foto dokumen mitra
-  try {
-    const { data: file } = await admin.storage.from("dokumen-mitra").list(id, { limit: 1000 });
-    const path = (file ?? []).map((f) => `${id}/${f.name}`);
-    if (path.length) await admin.storage.from("dokumen-mitra").remove(path);
-  } catch (e) {
-    console.error("hapus dokumen gagal", e);
+  // 3. Foto dokumen pribadi (mitra & merchant)
+  for (const bucket of ["dokumen-mitra", "dokumen-usaha"]) {
+    try {
+      const { data: file } = await admin.storage.from(bucket).list(id, { limit: 1000 });
+      const path = (file ?? []).map((f) => `${id}/${f.name}`);
+      if (path.length) await admin.storage.from(bucket).remove(path);
+    } catch (e) {
+      console.error("hapus dokumen gagal", bucket, e);
+    }
   }
 
   // 4. Akun login
