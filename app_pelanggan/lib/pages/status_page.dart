@@ -57,6 +57,11 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
   DateTime _ruteAt = DateTime(2000);
   bool _cariRute = false;
 
+  List<Map<String, dynamic>> _items = [];
+  bool _itemDimuat = false;
+  bool get _makan => _order?['layanan'] == 'makan';
+  int get _totalMakanan => (_order?['total_makanan'] as num?)?.toInt() ?? 0;
+
   bool _petaSiap = false;
   bool _ikutiKamera = true;
   bool? _sudahRating;
@@ -87,6 +92,12 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
       _jemput ??= bacaTitik(o['titik_jemput']);
       _tujuan ??= bacaTitik(o['titik_tujuan']);
     });
+    if (o['layanan'] == 'makan' && !_itemDimuat) {
+      _itemDimuat = true;
+      Api.itemPesanan(widget.orderId).then((r) {
+        if (mounted) setState(() => _items = r);
+      }).catchError((_) {});
+    }
     if (lalu == status) return;
 
     if (lalu != null) {
@@ -361,8 +372,14 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
         if (s == 'menunggu')
           MarkerLayer(markers: [for (final m in _sekitar) markerMotor(m, utama: false)]),
         MarkerLayer(markers: [
-          if (_tujuan != null) markerTujuan(_tujuan!),
-          if (_jemput != null && s != 'dalam_perjalanan') markerJemput(_jemput!, label: 'Anda'),
+          if (_tujuan != null)
+            _makan
+                ? markerPin(_tujuan!, warna: Warna.laut, ikon: Symbols.home_rounded, label: 'Antar ke')
+                : markerTujuan(_tujuan!),
+          if (_jemput != null && s != 'dalam_perjalanan')
+            _makan
+                ? markerPin(_jemput!, warna: Warna.tenun, ikon: Symbols.storefront_rounded, label: 'Toko')
+                : markerJemput(_jemput!, label: 'Anda'),
         ]),
         if (_berjalan.contains(s))
           AnimatedBuilder(
@@ -424,16 +441,25 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
           const _TitikBerdenyut(),
           const SizedBox(width: 10),
           Expanded(
-            child: Text('Mencari mitra terdekat…',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Warna.teks)),
+            child: Text(
+                !_makan
+                    ? 'Mencari mitra terdekat…'
+                    : switch (o['status_merchant']) {
+                        'baru' => 'Menunggu toko menerima…',
+                        'siap' => 'Makanan siap · mencari mitra…',
+                        _ => 'Toko menyiapkan makanan…',
+                      },
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Warna.teks)),
           ),
         ],
       ),
       const SizedBox(height: 6),
       Text(
-        _sekitar.isEmpty
-            ? 'Belum terlihat mitra aktif di dekat Anda. Kami terus mencari.'
-            : '${_sekitar.length} mitra aktif di sekitar Anda. Pesanan ditawarkan ke yang terdekat dulu.',
+        _makan && o['status_merchant'] == 'baru'
+            ? 'Pesanan sudah dikirim ke toko. Setelah toko menerima, kami carikan mitra pengantar.'
+            : _sekitar.isEmpty
+                ? 'Belum terlihat mitra aktif di dekat Anda. Kami terus mencari.'
+                : '${_sekitar.length} mitra aktif di sekitar. Pesanan ditawarkan ke yang terdekat dulu.',
         style: const TextStyle(color: Warna.redup),
       ),
       const SizedBox(height: 12),
@@ -445,10 +471,12 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
       Text('Sudah mencari ${detik ~/ 60 > 0 ? '${detik ~/ 60} mnt ' : ''}${detik % 60} dtk',
           style: const TextStyle(fontSize: 12, color: Warna.redup)),
       const SizedBox(height: 16),
+      if (_makan) ...[_kartuItem(), const SizedBox(height: 12)],
       _kartuRute(o),
       const SizedBox(height: 12),
       _kartuTarif(o),
       const SizedBox(height: 12),
+      if (!_makan || o['status_merchant'] == 'baru')
       OutlinedButton.icon(
         style: OutlinedButton.styleFrom(foregroundColor: Warna.tenun, side: const BorderSide(color: Warna.tenun)),
         onPressed: _batal,
@@ -462,14 +490,16 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
   List<Widget> _isiBerjalan(Map<String, dynamic> o, String s) {
     final r = _rute;
     final judul = switch (s) {
-      'diterima' => 'Mitra menuju lokasi Anda',
-      'dijemput' => o['layanan'] == 'ojek' ? 'Mitra sudah tiba — silakan naik' : 'Mitra sudah di lokasi',
+      'diterima' => _makan ? 'Mitra menuju toko' : 'Mitra menuju lokasi Anda',
+      'dijemput' => _makan
+          ? 'Makanan sudah diambil mitra'
+          : (o['layanan'] == 'ojek' ? 'Mitra sudah tiba — silakan naik' : 'Mitra sudah di lokasi'),
       _ => 'Dalam perjalanan ke tujuan',
     };
     final sub = r == null
         ? (s == 'dijemput' ? 'Siap berangkat' : 'Menghitung rute…')
         : s == 'diterima'
-            ? 'Tiba sekitar ${teksMenit(r.menit)} · ${teksJarak(r.jarakKm)}'
+            ? '${_makan ? 'Sampai di toko' : 'Tiba'} sekitar ${teksMenit(r.menit)} · ${teksJarak(r.jarakKm)}'
             : 'Sampai tujuan sekitar ${teksMenit(r.menit)} · sisa ${teksJarak(r.jarakKm)}';
     return [
       Row(
@@ -498,6 +528,7 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
       const SizedBox(height: 14),
       if (_mitra != null) _kartuMitra(_mitra!) else const LinearProgressIndicator(),
       const SizedBox(height: 12),
+      if (_makan) ...[_kartuItem(), const SizedBox(height: 12)],
       _kartuRute(o),
       const SizedBox(height: 12),
       _kartuTarif(o),
@@ -513,7 +544,7 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
                 label: const Text('Bantuan'),
               ),
             ),
-          if (s == 'diterima')
+          if (s == 'diterima' && !(_makan && o['status_merchant'] != 'baru'))
             Expanded(
               child: TextButton.icon(
                 style: TextButton.styleFrom(foregroundColor: Warna.tenun),
@@ -529,7 +560,7 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
 
   // ----- selesai: pembayaran -----
   List<Widget> _isiSelesai(Map<String, dynamic> o) {
-    final tarif = o['tarif'] as num?;
+    final tarif = ((o['tarif'] as num?) ?? 0) + _totalMakanan;
     final beli = o['layanan'] == 'beli';
     return [
       const Center(
@@ -579,7 +610,11 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
         child: Column(
           children: [
-            _barisStruk('Layanan', namaLayanan[o['layanan']] ?? '${o['layanan']}'),
+            _barisStruk('Layanan', namaLayanan[o['layanan']] ?? (_makan ? 'Makanan' : '${o['layanan']}')),
+            if (_makan) ...[
+              _barisStruk('Harga makanan', rupiah(_totalMakanan)),
+              _barisStruk('Ongkos kirim', rupiah(o['tarif'] as num?)),
+            ],
             if (o['jarak_km'] != null) _barisStruk('Jarak', teksJarak((o['jarak_km'] as num).toDouble())),
             if (_mitra != null) _barisStruk('Mitra', '${_mitra!.nama} · ${_mitra!.plat ?? '-'}'),
             _barisStruk('Metode', 'Tunai ke mitra'),
@@ -617,8 +652,14 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
           ),
         ),
         const SizedBox(height: 10),
-        const Text('Pesanan dibatalkan',
-            textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        Text(o['status_merchant'] == 'ditolak' ? 'Pesanan ditolak toko' : 'Pesanan dibatalkan',
+            textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        if (o['status_merchant'] == 'ditolak' && (o['alasan_merchant'] as String?) != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('Alasan: ${o['alasan_merchant']}',
+                textAlign: TextAlign.center, style: const TextStyle(color: Warna.redup)),
+          ),
         const SizedBox(height: 16),
         _kartuRute(o),
         const SizedBox(height: 16),
@@ -629,6 +670,36 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
       ];
 
   // ----- komponen panel -----
+  Widget _kartuItem() => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(children: [
+            Icon(Symbols.restaurant_rounded, size: 18, color: Warna.tenun, fill: 1),
+            SizedBox(width: 6),
+            Text('Pesanan makanan', style: TextStyle(fontWeight: FontWeight.w800)),
+          ]),
+          const SizedBox(height: 8),
+          if (_items.isEmpty) const LinearProgressIndicator(),
+          for (final i in _items)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${i['jumlah']}x', style: const TextStyle(fontWeight: FontWeight.w800, color: Warna.laut)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${i['nama']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    if ((i['catatan'] as String?)?.isNotEmpty == true)
+                      Text('${i['catatan']}', style: const TextStyle(fontSize: 12, color: Warna.redup)),
+                  ]),
+                ),
+                Text(rupiah(((i['harga'] as num?) ?? 0) * ((i['jumlah'] as num?) ?? 0))),
+              ]),
+            ),
+        ]),
+      );
+
   Widget _kartuRute(Map<String, dynamic> o) {
     final jemput = (o['alamat_jemput'] as String?)?.trim();
     final tujuan = (o['alamat_tujuan'] as String?)?.trim();
@@ -705,6 +776,7 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
 
   Widget _kartuTarif(Map<String, dynamic> o) {
     final beli = o['layanan'] == 'beli';
+    final total = ((o['tarif'] as num?) ?? 0) + _totalMakanan;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
@@ -721,12 +793,17 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text('Tunai ke mitra', style: TextStyle(fontWeight: FontWeight.w700)),
-                Text(beli ? 'Belum termasuk harga barang' : 'Bayar saat pesanan selesai',
+                Text(
+                    beli
+                        ? 'Belum termasuk harga barang'
+                        : _makan
+                            ? 'Makanan ${rupiah(_totalMakanan)} + ongkir ${rupiah(o['tarif'] as num?)}'
+                            : 'Bayar saat pesanan selesai',
                     style: const TextStyle(fontSize: 12, color: Warna.redup)),
               ],
             ),
           ),
-          Text(rupiah(o['tarif'] as num?), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(rupiah(total), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         ],
       ),
     );

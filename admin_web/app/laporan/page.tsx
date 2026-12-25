@@ -30,6 +30,7 @@ const WARNA_LAYANAN: Record<string, string> = {
   antar: "#F08C00",
   beli: "#0F9A5E",
   suruh: "#6A3BD9",
+  makan: "#D64545",
 };
 
 function tglKunci(d: Date) {

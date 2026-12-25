@@ -108,6 +108,7 @@ export const NAMA_LAYANAN: Record<string, string> = {
   antar: "Antar Barang",
   beli: "Titip Beli",
   suruh: "Suruh Bebas",
+  makan: "Makanan",
 };
 
 export function rupiah(n: number | null | undefined): string {

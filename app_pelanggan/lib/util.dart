@@ -23,4 +23,5 @@ const namaLayanan = {
   'antar': 'Antar Barang',
   'beli': 'Titip Beli',
   'suruh': 'Suruh Bebas',
+  'makan': 'Makanan',
 };

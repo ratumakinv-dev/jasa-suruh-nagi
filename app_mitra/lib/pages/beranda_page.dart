@@ -25,12 +25,14 @@ const _gradasiLayanan = {
   'antar': [Color(0xFFFFCF4D), Color(0xFFF08C00)],
   'beli': [Color(0xFF3EDC9A), Color(0xFF0F9A5E)],
   'suruh': [Color(0xFFB58CFF), Color(0xFF6A3BD9)],
+  'makan': [Color(0xFFFF7A6B), Color(0xFFD64545)],
 };
 const _ikonLayanan = {
   'ojek': Symbols.two_wheeler_rounded,
   'antar': Symbols.package_2_rounded,
   'beli': Symbols.shopping_basket_rounded,
   'suruh': Symbols.handshake_rounded,
+  'makan': Symbols.restaurant_rounded,
 };
 const _statusMitra = {
   'diterima': 'Menuju titik jemput',
@@ -610,6 +612,10 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
                           _infoKecil(Symbols.route_rounded, '${t.jarakKm?.toStringAsFixed(1) ?? '-'} km', 'perjalanan'),
                         ],
                       ),
+                      if (t.merchantNama != null) ...[
+                        const SizedBox(height: 10),
+                        _infoMakanan(t.merchantNama!, t.totalMakanan ?? 0),
+                      ],
                       const SizedBox(height: 12),
                       _kartuRute(t.alamatJemput, t.alamatTujuan, t.catatan),
                       const SizedBox(height: 16),
@@ -651,6 +657,22 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
       ),
     );
   }
+
+  Widget _infoMakanan(String toko, int talangan) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: const Color(0xFFFBE7E7), borderRadius: BorderRadius.circular(16)),
+        child: Row(children: [
+          const Icon(Symbols.storefront_rounded, color: Warna.tenun, fill: 1),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Ambil di $toko', style: const TextStyle(fontWeight: FontWeight.w800, color: Warna.teks)),
+              Text('Bayar dulu makanan ${rupiah(talangan)} ke toko (talangan), lalu tagih ke pelanggan.',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF8E1F2B))),
+            ]),
+          ),
+        ]),
+      );
 
   Widget _infoKecil(IconData ikon, String nilai, String label) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -726,9 +748,10 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
   Widget _kartuOrder(OrderAktif o) {
     final keJemput = o.status == 'diterima';
     final (labelBerikut, statusBerikut, ikonBerikut) = switch (o.status) {
+      'diterima' when o.makan => ('Makanan sudah diambil', 'dijemput', Symbols.takeout_dining_rounded),
       'diterima' => ('Sudah sampai di titik jemput', 'dijemput', Symbols.where_to_vote_rounded),
       'dijemput' => ('Mulai antar ke tujuan', 'dalam_perjalanan', Symbols.route_rounded),
-      _ => ('Selesai · terima ${rupiah(o.tarif)}', 'selesai', Symbols.payments_rounded),
+      _ => ('Selesai · terima ${rupiah(o.totalBayar)}', 'selesai', Symbols.payments_rounded),
     };
     final tujuanNav =
         keJemput || o.tujuanLat == null ? (o.jemputLat, o.jemputLng) : (o.tujuanLat!, o.tujuanLng!);
@@ -765,9 +788,50 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
                   ],
                 ),
               ),
-              Text(rupiah(o.tarif), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Warna.navy)),
+              Text(rupiah(o.totalBayar), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Warna.navy)),
             ],
           ),
+          if (o.makan) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: const Color(0xFFFBE7E7), borderRadius: BorderRadius.circular(16)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Icon(Symbols.storefront_rounded, color: Warna.tenun, fill: 1, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(o.merchantNama ?? 'Toko',
+                        style: const TextStyle(fontWeight: FontWeight.w800, color: Warna.teks)),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
+                    child: Text(
+                      switch (o.statusMerchant) { 'siap' => 'Siap diambil', 'diproses' => 'Sedang disiapkan', _ => '-' },
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: o.statusMerchant == 'siap' ? const Color(0xFF0F9A5E) : const Color(0xFFE07A00)),
+                    ),
+                  ),
+                  if (o.merchantHp != null)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _buka('https://wa.me/${o.merchantHp}'),
+                      icon: const Icon(Symbols.chat_rounded, color: Warna.tenun, fill: 1),
+                    ),
+                ]),
+                const SizedBox(height: 6),
+                for (final i in o.items)
+                  Text('${i.jumlah}x ${i.nama}${(i.catatan ?? '').isEmpty ? '' : ' (${i.catatan})'}',
+                      style: const TextStyle(color: Warna.teks)),
+                const Divider(height: 14),
+                Text('Makanan ${rupiah(o.totalMakanan)} (bayar ke toko) + ongkir ${rupiah(o.tarif)}',
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF8E1F2B))),
+              ]),
+            ),
+          ],
           const SizedBox(height: 14),
           // Pelanggan
           Container(
@@ -806,7 +870,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
             onPressed: () => _buka(
                 'https://www.google.com/maps/dir/?api=1&destination=${tujuanNav.$1},${tujuanNav.$2}&travelmode=driving'),
             icon: const Icon(Symbols.navigation_rounded, fill: 1),
-            label: Text(keJemput ? 'Navigasi ke titik jemput' : 'Navigasi ke tujuan'),
+            label: Text(keJemput ? (o.makan ? 'Navigasi ke toko' : 'Navigasi ke titik jemput') : 'Navigasi ke tujuan'),
           ),
           const SizedBox(height: 10),
           TombolGradasi(
@@ -816,7 +880,11 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
             onPressed: _proses
                 ? null
                 : () => _konfirmasi(
-                      statusBerikut == 'selesai' ? 'Tandai selesai dan terima pembayaran tunai ${rupiah(o.tarif)}?' : null,
+                      statusBerikut == 'selesai'
+                          ? 'Tandai selesai dan terima pembayaran tunai ${rupiah(o.totalBayar)}?'
+                          : (o.makan && statusBerikut == 'dijemput' && o.statusMerchant != 'siap')
+                              ? 'Toko belum menandai makanan siap. Sudah benar-benar mengambil makanan?'
+                              : null,
                       () async {
                         await _aksi(() => Api.ubahStatus(o.id, statusBerikut));
                         if (statusBerikut == 'selesai' && mounted) _nilaiPelanggan(o);

@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../util.dart';
 import '../widgets/pengumuman.dart';
 import '../widgets/ui.dart';
+import 'makanan_page.dart';
 import 'pesan_page.dart';
 import 'profil_page.dart';
 import 'riwayat_page.dart';
@@ -16,6 +17,7 @@ import 'status_page.dart';
 
 /// Tampilan tiap layanan. Kode harus sama dengan tabel `layanan`.
 const _tampilan = {
+  'makan': (Symbols.restaurant_rounded, 'Makanan', Color(0xFFD64545), Color(0xFFFBE7E7)),
   'ojek': (Symbols.two_wheeler_rounded, 'Ojek', Color(0xFF1E74D6), Color(0xFFE8F1FC)),
   'antar': (Symbols.package_2_rounded, 'Antar Barang', Color(0xFFE09A00), Color(0xFFFFF4D1)),
   'beli': (Symbols.shopping_basket_rounded, 'Titip Beli', Color(0xFF1F9D61), Color(0xFFE3F6EC)),
@@ -24,6 +26,7 @@ const _tampilan = {
 
 /// Gradasi kotak ikon tiap layanan (terang → gelap).
 const _gradasiLayanan = {
+  'makan': [Color(0xFFFF7A6B), Color(0xFFD64545)],
   'ojek': [Color(0xFF5AB0FF), Color(0xFF1E5FD6)],
   'antar': [Color(0xFFFFCF4D), Color(0xFFF08C00)],
   'beli': [Color(0xFF3EDC9A), Color(0xFF0F9A5E)],
@@ -178,7 +181,9 @@ class _BerandaTabState extends State<BerandaTab> {
       ]);
       if (!mounted) return;
       setState(() {
-        _layanan = hasil[0] as List<Layanan>;
+        const urutan = ['makan', 'ojek', 'antar', 'beli', 'suruh'];
+        int posisi(String k) => urutan.contains(k) ? urutan.indexOf(k) : 99;
+        _layanan = (hasil[0] as List<Layanan>)..sort((a, b) => posisi(a.kode).compareTo(posisi(b.kode)));
         _terakhir = (hasil[1] as List<Map<String, dynamic>>)
             .where((o) => o['status'] == 'selesai')
             .take(6)
@@ -197,7 +202,7 @@ class _BerandaTabState extends State<BerandaTab> {
   }
 
   void _pesan(Layanan l) => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => PesanPage(layanan: l)))
+      .push(MaterialPageRoute(builder: (_) => l.kode == 'makan' ? const MakananPage() : PesanPage(layanan: l)))
       .then((_) => muat());
 
   Layanan? _cari(String kode) {
@@ -351,7 +356,7 @@ class _BerandaTabState extends State<BerandaTab> {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Column(
                     children: [
-                      IkonLayanan(l.kode),
+                      IkonLayanan(l.kode, ukuran: _layanan.length > 4 ? 54 : 62),
                       const SizedBox(height: 8),
                       Text(l.nama,
                           textAlign: TextAlign.center,

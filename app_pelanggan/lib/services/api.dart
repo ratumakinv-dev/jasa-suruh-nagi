@@ -44,6 +44,51 @@ class InfoMitra {
         jumlahRating = (r['jumlah_rating'] as num?)?.toInt() ?? 0;
 }
 
+/// Toko / warung untuk layanan Makanan.
+class Toko {
+  final String id;
+  final String nama;
+  final String kategori;
+  final String? deskripsi;
+  final String? foto;
+  final String? alamat;
+  final String? jamBuka;
+  final bool buka;
+  final double jarakM;
+  final LatLng lokasi;
+  final int jumlahPesanan;
+  Toko.dari(Map<String, dynamic> r)
+      : id = r['id'] as String,
+        nama = r['nama'] as String,
+        kategori = (r['kategori'] as String?) ?? 'makanan',
+        deskripsi = r['deskripsi'] as String?,
+        foto = r['foto'] as String?,
+        alamat = r['alamat'] as String?,
+        jamBuka = r['jam_buka'] as String?,
+        buka = (r['buka'] as bool?) ?? false,
+        jarakM = (r['jarak_m'] as num?)?.toDouble() ?? 0,
+        lokasi = LatLng((r['lat'] as num).toDouble(), (r['lng'] as num).toDouble()),
+        jumlahPesanan = (r['jumlah_pesanan'] as num?)?.toInt() ?? 0;
+}
+
+class MenuToko {
+  final int id;
+  final String nama;
+  final String? deskripsi;
+  final int harga;
+  final String? foto;
+  final String? kategori;
+  final bool tersedia;
+  MenuToko.dari(Map<String, dynamic> r)
+      : id = (r['id'] as num).toInt(),
+        nama = r['nama'] as String,
+        deskripsi = r['deskripsi'] as String?,
+        harga = (r['harga'] as num).toInt(),
+        foto = r['foto'] as String?,
+        kategori = r['kategori'] as String?,
+        tersedia = (r['tersedia'] as bool?) ?? true;
+}
+
 class Api {
   // ---------- Login ----------
   static bool _googleSiap = false;
@@ -165,6 +210,48 @@ class Api {
     final rows = await supabase.rpc('info_mitra_order', params: {'p_order': orderId}) as List;
     if (rows.isEmpty) return null;
     return InfoMitra.dari(rows.first as Map<String, dynamic>);
+  }
+
+  // ---------- Makanan ----------
+  static Future<List<Toko>> tokoSekitar(LatLng p) async {
+    final rows = await supabase.rpc('merchant_sekitar', params: {'p_lat': p.latitude, 'p_lng': p.longitude}) as List;
+    return [for (final r in rows) Toko.dari(r as Map<String, dynamic>)];
+  }
+
+  static Future<List<MenuToko>> menuToko(String tokoId) async {
+    final rows = await supabase
+        .from('menu')
+        .select('id, nama, deskripsi, harga, foto, kategori, tersedia')
+        .eq('merchant_id', tokoId)
+        .order('kategori', nullsFirst: true)
+        .order('urutan')
+        .order('id');
+    return [for (final r in rows) MenuToko.dari(r)];
+  }
+
+  /// Kirim pesanan makanan. [items]: menu_id -> (jumlah, catatan). Harga dihitung ulang di server.
+  static Future<String> pesanMakanan({
+    required String tokoId,
+    required Map<int, ({int jumlah, String? catatan})> items,
+    required LatLng tujuan,
+    String? alamatTujuan,
+    String? catatan,
+  }) async {
+    final id = await supabase.rpc('pesan_makanan', params: {
+      'p_merchant': tokoId,
+      'p_items': [
+        for (final e in items.entries) {'menu_id': e.key, 'jumlah': e.value.jumlah, 'catatan': e.value.catatan},
+      ],
+      'p_tujuan': keGeo(tujuan),
+      'p_alamat_tujuan': alamatTujuan,
+      'p_catatan': catatan,
+    });
+    return id as String;
+  }
+
+  static Future<List<Map<String, dynamic>>> itemPesanan(String orderId) async {
+    final rows = await supabase.from('order_item').select('nama, harga, jumlah, catatan').eq('order_id', orderId).order('id');
+    return [for (final r in rows) Map<String, dynamic>.from(r)];
   }
 
   // ---------- Rating ----------

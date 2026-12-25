@@ -73,6 +73,7 @@ function Nav({ nama }: { nama: string }) {
   const menu = [
     { href: "/", label: "Order" },
     { href: "/mitra", label: "Mitra" },
+    { href: "/merchant", label: "Merchant" },
     { href: "/layanan", label: "Tarif" },
     { href: "/pengumuman", label: "Pengumuman" },
     { href: "/laporan", label: "Laporan" },

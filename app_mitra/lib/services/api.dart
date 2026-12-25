@@ -43,6 +43,8 @@ class Tawaran {
   final double? tujuanLat, tujuanLng;
   final double? jarakKeJemputM;
   final DateTime kedaluwarsa;
+  final String? merchantNama;
+  final int? totalMakanan;
 
   Tawaran.dari(Map<String, dynamic> r)
       : id = (r['tawaran_id'] as num).toInt(),
@@ -58,7 +60,9 @@ class Tawaran {
         tujuanLat = (r['tujuan_lat'] as num?)?.toDouble(),
         tujuanLng = (r['tujuan_lng'] as num?)?.toDouble(),
         jarakKeJemputM = (r['jarak_ke_jemput_m'] as num?)?.toDouble(),
-        kedaluwarsa = DateTime.parse(r['kedaluwarsa_at'] as String).toLocal();
+        kedaluwarsa = DateTime.parse(r['kedaluwarsa_at'] as String).toLocal(),
+        merchantNama = r['merchant_nama'] as String?,
+        totalMakanan = (r['total_makanan'] as num?)?.toInt();
 }
 
 class OrderAktif {
@@ -73,6 +77,14 @@ class OrderAktif {
   final double? tujuanLat, tujuanLng;
   final String pelangganNama;
   final String? pelangganHp;
+  final String? merchantNama;
+  final String? merchantHp;
+  final int? totalMakanan;
+  final String? statusMerchant;
+  final List<({String nama, int jumlah, String? catatan})> items;
+
+  bool get makan => layanan == 'makan';
+  int get totalBayar => (tarif ?? 0) + (totalMakanan ?? 0);
 
   OrderAktif.dari(Map<String, dynamic> r)
       : id = r['order_id'] as String,
@@ -87,7 +99,19 @@ class OrderAktif {
         tujuanLat = (r['tujuan_lat'] as num?)?.toDouble(),
         tujuanLng = (r['tujuan_lng'] as num?)?.toDouble(),
         pelangganNama = r['pelanggan_nama'] as String,
-        pelangganHp = r['pelanggan_hp'] as String?;
+        pelangganHp = r['pelanggan_hp'] as String?,
+        merchantNama = r['merchant_nama'] as String?,
+        merchantHp = r['merchant_hp'] as String?,
+        totalMakanan = (r['total_makanan'] as num?)?.toInt(),
+        statusMerchant = r['status_merchant'] as String?,
+        items = [
+          for (final i in (r['items'] as List? ?? []))
+            (
+              nama: (i as Map)['nama'] as String,
+              jumlah: (i['jumlah'] as num).toInt(),
+              catatan: i['catatan'] as String?,
+            ),
+        ];
 }
 
 class Api {

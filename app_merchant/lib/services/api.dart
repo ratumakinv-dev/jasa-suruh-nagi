@@ -1,0 +1,299 @@
+import 'dart:typed_data';
+
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../config.dart';
+import 'notif.dart';
+
+SupabaseClient get supabase => Supabase.instance.client;
+String get uid => supabase.auth.currentUser!.id;
+
+String keGeo(LatLng p) => 'SRID=4326;POINT(${p.longitude} ${p.latitude})';
+
+const kategoriToko = {
+  'makanan': 'Makanan',
+  'minuman': 'Minuman',
+  'kue': 'Kue & jajanan',
+  'lainnya': 'Lainnya',
+};
+
+/// Toko milik pengguna yang login.
+class Toko {
+  final String id;
+  final String nama;
+  final String kategori;
+  final String? deskripsi;
+  final String? noHp;
+  final String? alamat;
+  final LatLng? lokasi;
+  final String? foto;
+  final String? jamBuka;
+  final bool buka;
+  final String statusVerifikasi; // menunggu | disetujui | ditolak
+  final String? alasanTolak;
+
+  Toko.dari(Map<String, dynamic> r)
+      : id = r['id'] as String,
+        nama = r['nama'] as String,
+        kategori = (r['kategori'] as String?) ?? 'makanan',
+        deskripsi = r['deskripsi'] as String?,
+        noHp = r['no_hp'] as String?,
+        alamat = r['alamat'] as String?,
+        lokasi = r['lat'] == null ? null : LatLng((r['lat'] as num).toDouble(), (r['lng'] as num).toDouble()),
+        foto = r['foto'] as String?,
+        jamBuka = r['jam_buka'] as String?,
+        buka = (r['buka'] as bool?) ?? false,
+        statusVerifikasi = r['status_verifikasi'] as String,
+        alasanTolak = r['alasan_tolak'] as String?;
+}
+
+class Menu {
+  final int id;
+  final String nama;
+  final String? deskripsi;
+  final int harga;
+  final String? foto;
+  final String? kategori;
+  final bool tersedia;
+  final int urutan;
+
+  Menu.dari(Map<String, dynamic> r)
+      : id = (r['id'] as num).toInt(),
+        nama = r['nama'] as String,
+        deskripsi = r['deskripsi'] as String?,
+        harga = (r['harga'] as num).toInt(),
+        foto = r['foto'] as String?,
+        kategori = r['kategori'] as String?,
+        tersedia = (r['tersedia'] as bool?) ?? true,
+        urutan = (r['urutan'] as num?)?.toInt() ?? 0;
+}
+
+class ItemPesanan {
+  final String nama;
+  final int harga;
+  final int jumlah;
+  final String? catatan;
+  ItemPesanan.dari(Map<String, dynamic> r)
+      : nama = r['nama'] as String,
+        harga = (r['harga'] as num?)?.toInt() ?? 0,
+        jumlah = (r['jumlah'] as num).toInt(),
+        catatan = r['catatan'] as String?;
+}
+
+class Pesanan {
+  final String id;
+  final String status; // status order
+  final String? statusMerchant; // baru | diproses | siap | ditolak
+  final DateTime dibuat;
+  final int totalMakanan;
+  final String? catatan;
+  final String? alamatTujuan;
+  final String pelangganNama;
+  final String? mitraNama;
+  final String? mitraHp;
+  final String? mitraPlat;
+  final List<ItemPesanan> items;
+
+  Pesanan.dari(Map<String, dynamic> r)
+      : id = r['order_id'] as String,
+        status = r['status'] as String,
+        statusMerchant = r['status_merchant'] as String?,
+        dibuat = DateTime.parse(r['dibuat_at'] as String).toLocal(),
+        totalMakanan = (r['total_makanan'] as num?)?.toInt() ?? 0,
+        catatan = r['catatan'] as String?,
+        alamatTujuan = r['alamat_tujuan'] as String?,
+        pelangganNama = (r['pelanggan_nama'] as String?) ?? 'Pelanggan',
+        mitraNama = r['mitra_nama'] as String?,
+        mitraHp = r['mitra_hp'] as String?,
+        mitraPlat = r['mitra_plat'] as String?,
+        items = [for (final i in (r['items'] as List? ?? [])) ItemPesanan.dari(i as Map<String, dynamic>)];
+
+  bool get aktif => status != 'selesai' && status != 'batal';
+  int get jumlahItem => items.fold(0, (s, i) => s + i.jumlah);
+}
+
+class Api {
+  // ---------- Login ----------
+  static bool _googleSiap = false;
+
+  static Future<void> masukDenganGoogle() async {
+    final google = GoogleSignIn.instance;
+    if (!_googleSiap) {
+      await google.initialize(serverClientId: AppConfig.googleWebClientId);
+      _googleSiap = true;
+    }
+    final akun = await google.authenticate();
+    final idToken = akun.authentication.idToken;
+    if (idToken == null) throw const AuthException('Token Google tidak ditemukan.');
+    final izin = await akun.authorizationClient.authorizationForScopes(const ['email', 'profile']);
+    await supabase.auth.signInWithIdToken(
+      provider: OAuthProvider.google,
+      idToken: idToken,
+      accessToken: izin?.accessToken,
+    );
+  }
+
+  static Future<void> keluar() async {
+    await Notif.berhenti();
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {}
+    await supabase.auth.signOut();
+  }
+
+  static Future<Map<String, dynamic>?> profilSaya() =>
+      supabase.from('profiles').select('nama, no_hp, foto_url').eq('id', uid).maybeSingle();
+
+  // ---------- Toko ----------
+  static const _kolomToko =
+      'id, nama, kategori, deskripsi, no_hp, alamat, foto, jam_buka, buka, status_verifikasi, alasan_tolak, lokasi';
+
+  static Future<Toko?> tokoSaya() async {
+    final r = await supabase.from('merchant').select(_kolomToko).eq('pemilik_id', uid).maybeSingle();
+    if (r == null) return null;
+    final m = Map<String, dynamic>.from(r);
+    final p = _bacaTitik(m['lokasi']);
+    m['lat'] = p?.latitude;
+    m['lng'] = p?.longitude;
+    return Toko.dari(m);
+  }
+
+  static Future<void> simpanToko({
+    String? id,
+    required String nama,
+    required String kategori,
+    String? deskripsi,
+    required String noHp,
+    required String alamat,
+    required LatLng lokasi,
+    String? foto,
+    String? jamBuka,
+    bool ajukanUlang = false,
+  }) async {
+    final data = {
+      'nama': nama,
+      'kategori': kategori,
+      'deskripsi': deskripsi,
+      'no_hp': noHp,
+      'alamat': alamat,
+      'lokasi': keGeo(lokasi),
+      'foto': foto,
+      'jam_buka': jamBuka,
+    };
+    if (id == null) {
+      await supabase.from('merchant').insert({...data, 'pemilik_id': uid});
+    } else {
+      await supabase.from('merchant').update(data).eq('id', id);
+    }
+    if (ajukanUlang) await supabase.rpc('ajukan_ulang_merchant');
+  }
+
+  static Future<void> setBuka(String tokoId, bool buka) =>
+      supabase.from('merchant').update({'buka': buka}).eq('id', tokoId);
+
+  /// Foto toko / menu ke bucket publik "merchant" di folder milik sendiri. Mengembalikan URL publik.
+  static Future<String> unggahFoto(String jenis, Uint8List bytes) async {
+    final path = '$uid/$jenis-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await supabase.storage.from('merchant').uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+        );
+    return supabase.storage.from('merchant').getPublicUrl(path);
+  }
+
+  // ---------- Menu ----------
+  static Future<List<Menu>> daftarMenu(String tokoId) async {
+    final rows = await supabase
+        .from('menu')
+        .select()
+        .eq('merchant_id', tokoId)
+        .order('kategori', nullsFirst: true)
+        .order('urutan')
+        .order('id');
+    return [for (final r in rows) Menu.dari(r)];
+  }
+
+  static Future<void> simpanMenu({
+    int? id,
+    required String tokoId,
+    required String nama,
+    String? deskripsi,
+    required int harga,
+    String? kategori,
+    String? foto,
+    bool tersedia = true,
+  }) async {
+    final data = {
+      'nama': nama,
+      'deskripsi': deskripsi,
+      'harga': harga,
+      'kategori': kategori,
+      'foto': foto,
+      'tersedia': tersedia,
+    };
+    if (id == null) {
+      await supabase.from('menu').insert({...data, 'merchant_id': tokoId});
+    } else {
+      await supabase.from('menu').update(data).eq('id', id);
+    }
+  }
+
+  static Future<void> setTersedia(int menuId, bool v) =>
+      supabase.from('menu').update({'tersedia': v}).eq('id', menuId);
+
+  static Future<void> hapusMenu(int menuId) => supabase.from('menu').delete().eq('id', menuId);
+
+  // ---------- Pesanan ----------
+  static Future<List<Pesanan>> pesanan() async {
+    final rows = await supabase.rpc('pesanan_merchant') as List;
+    return [for (final r in rows) Pesanan.dari(r as Map<String, dynamic>)];
+  }
+
+  static Future<void> proses(String orderId) => supabase.rpc('merchant_proses', params: {'p_order': orderId});
+  static Future<void> siap(String orderId) => supabase.rpc('merchant_siap', params: {'p_order': orderId});
+  static Future<void> tolak(String orderId, String alasan) =>
+      supabase.rpc('merchant_tolak', params: {'p_order': orderId, 'p_alasan': alasan});
+
+  /// Dengarkan perubahan pesanan toko (realtime).
+  static RealtimeChannel dengarkan(String tokoId, void Function() onUbah) {
+    return supabase
+        .channel('pesanan-$tokoId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'orders',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'merchant_id', value: tokoId),
+          callback: (_) => onUbah(),
+        )
+        .subscribe();
+  }
+}
+
+/// Membaca kolom geography(point): hex EWKB, teks "POINT(x y)", atau GeoJSON.
+LatLng? _bacaTitik(dynamic v) {
+  if (v == null) return null;
+  if (v is Map && v['coordinates'] is List) {
+    final c = v['coordinates'] as List;
+    return LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble());
+  }
+  if (v is! String || v.isEmpty) return null;
+  final teks = RegExp(r'POINT\s*\(\s*([-\d.eE]+)\s+([-\d.eE]+)\s*\)').firstMatch(v);
+  if (teks != null) return LatLng(double.parse(teks.group(2)!), double.parse(teks.group(1)!));
+  try {
+    final bytes = Uint8List(v.length ~/ 2);
+    for (var i = 0; i < bytes.length; i++) {
+      bytes[i] = int.parse(v.substring(i * 2, i * 2 + 2), radix: 16);
+    }
+    final bd = ByteData.sublistView(bytes);
+    final urutan = bytes[0] == 1 ? Endian.little : Endian.big;
+    final jenis = bd.getUint32(1, urutan);
+    var o = 5;
+    if (jenis & 0x20000000 != 0) o += 4;
+    return LatLng(bd.getFloat64(o + 8, urutan), bd.getFloat64(o, urutan));
+  } catch (_) {
+    return null;
+  }
+}
