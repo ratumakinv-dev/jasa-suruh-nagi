@@ -69,8 +69,8 @@ class _PesanPageState extends State<PesanPage> {
     super.initState();
     _keLokasiSaya(diam: true);
     _cariMotor();
-    Api.profilSaya().then((p) {
-      if (mounted && p?['peran'] == 'mitra') setState(() => _akunMitra = true);
+    Api.akunJugaMitra().then((v) {
+      if (mounted && v) setState(() => _akunMitra = true);
     }).catchError((_) {});
   }
 
@@ -179,11 +179,37 @@ class _PesanPageState extends State<PesanPage> {
     });
   }
 
+  /// Akun ini juga akun mitra: pesanan TIDAK akan ditawarkan ke HP mitra akun yang sama.
+  Future<bool> _tetapPesan() async {
+    final v = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Symbols.person_alert_rounded, color: Warna.tenun, size: 36, fill: 1),
+        title: const Text('Akun ini juga akun mitra'),
+        content: const Text(
+          'Pesanan tidak pernah ditawarkan ke akun Anda sendiri, jadi aplikasi JSN Mitra dengan akun yang sama '
+          'tidak akan menerima notifikasi pesanan ini.\n\n'
+          'Untuk uji coba, masuk ke aplikasi Pelanggan dengan akun lain (email/Google berbeda).',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, 'ganti'), child: const Text('Ganti akun')),
+          FilledButton(onPressed: () => Navigator.pop(c, 'pesan'), child: const Text('Tetap pesan')),
+        ],
+      ),
+    );
+    if (v == 'ganti') {
+      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+      await Api.keluar();
+    }
+    return v == 'pesan';
+  }
+
   Future<void> _konfirmasi() async {
     if (_butuhCatatan && _catatan.text.trim().isEmpty) {
       _pesan('Tulis dulu apa yang perlu dibeli / dikerjakan.');
       return;
     }
+    if (_akunMitra && !await _tetapPesan()) return;
     setState(() => _kirim = true);
     try {
       final id = await Api.buatOrder(

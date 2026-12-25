@@ -113,6 +113,12 @@ class Api {
     );
   }
 
+  /// true bila akun yang login juga terdaftar sebagai mitra (pesanan tidak ditawarkan ke diri sendiri).
+  static Future<bool> akunJugaMitra() async {
+    final r = await supabase.from('mitra').select('profile_id').eq('profile_id', uid).maybeSingle();
+    return r != null;
+  }
+
   static Future<void> keluar() async {
     await Notif.berhenti();
     try {

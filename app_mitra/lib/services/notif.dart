@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 
 import 'api.dart';
 
@@ -12,6 +13,9 @@ class Notif {
   static StreamSubscription<RemoteMessage>? _depan;
   static bool _ketukTerpasang = false;
 
+  /// null = notifikasi siap. Selain itu berisi penjelasan kenapa notifikasi belum aktif.
+  static final masalah = ValueNotifier<String?>(null);
+
   /// Pesan yang datang saat aplikasi sedang terbuka.
   static Stream<RemoteMessage> get pesanMasuk => _pesanMasuk.stream;
 
@@ -19,15 +23,23 @@ class Notif {
   static Future<void> mulai() async {
     try {
       final fm = FirebaseMessaging.instance;
-      await fm.requestPermission(alert: true, badge: true, sound: true);
+      final izin = await fm.requestPermission(alert: true, badge: true, sound: true);
+      if (izin.authorizationStatus == AuthorizationStatus.denied) {
+        masalah.value = 'Izin notifikasi ditolak. Buka Pengaturan HP → Aplikasi → JSN Mitra → Notifikasi, lalu izinkan.';
+      }
       final token = await fm.getToken();
-      if (token != null) await _simpan(token);
+      if (token == null) {
+        masalah.value = 'HP ini belum mendapat token notifikasi. Pastikan internet & Google Play Services aktif.';
+      } else {
+        await _simpan(token);
+      }
       await _refresh?.cancel();
       _refresh = fm.onTokenRefresh.listen(_simpan);
       await _depan?.cancel();
       _depan = FirebaseMessaging.onMessage.listen(_pesanMasuk.add);
-    } catch (_) {
+    } catch (e) {
       // Firebase belum disiapkan / tanpa Google Play Services: aplikasi tetap jalan tanpa push.
+      masalah.value = 'Notifikasi belum siap ($e).';
     }
   }
 
@@ -57,6 +69,10 @@ class Notif {
   static Future<void> _simpan(String token) async {
     try {
       await supabase.rpc('simpan_token', params: {'p_token': token, 'p_app': _app});
-    } catch (_) {}
+      final izin = await FirebaseMessaging.instance.getNotificationSettings();
+      if (izin.authorizationStatus != AuthorizationStatus.denied) masalah.value = null;
+    } catch (e) {
+      masalah.value = 'Gagal mendaftarkan HP untuk notifikasi: $e';
+    }
   }
 }

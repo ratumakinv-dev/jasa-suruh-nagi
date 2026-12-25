@@ -108,7 +108,10 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _muat();
+    if (state == AppLifecycleState.resumed) {
+      _muat();
+      Notif.mulai(); // simpan ulang token (mis. setelah izin notifikasi diubah)
+    }
   }
 
   // ---------------- Data ----------------
@@ -202,6 +205,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
         }
       }
       await Api.setAktif(nilai);
+      if (nilai) Notif.mulai();
       if (!nilai) await LayananLokasi.berhenti();
       setState(() => _aktif = nilai);
       _muat();
@@ -332,6 +336,33 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Transform.translate(offset: const Offset(0, -20), child: _kartuStatistik()),
+                ValueListenableBuilder<String?>(
+                  valueListenable: Notif.masalah,
+                  builder: (_, m, _) => m == null
+                      ? const SizedBox.shrink()
+                      : Container(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFDECEC),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: Warna.tenun.withValues(alpha: .35)),
+                          ),
+                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            const Icon(Symbols.notifications_off_rounded, color: Warna.tenun, fill: 1),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                const Text('Notifikasi order belum aktif',
+                                    style: TextStyle(fontWeight: FontWeight.w800, color: Warna.teks)),
+                                const SizedBox(height: 2),
+                                Text(m, style: const TextStyle(fontSize: 12.5, color: Warna.redup, height: 1.3)),
+                                TextButton(onPressed: Notif.mulai, child: const Text('Coba lagi')),
+                              ]),
+                            ),
+                          ]),
+                        ),
+                ),
                 BannerPengumuman(app: 'mitra', muatUlang: _muatPengumuman, padding: EdgeInsets.zero),
                 const SizedBox(height: 18),
                 Text(_orders.isEmpty ? 'Order' : 'Order berjalan',
