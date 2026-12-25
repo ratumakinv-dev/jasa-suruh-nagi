@@ -124,7 +124,20 @@ class Api {
 
   // ---------- Profil & pendaftaran ----------
   static Future<Map<String, dynamic>?> profilSaya() =>
-      supabase.from('profiles').select('nama, no_hp').eq('id', uid).maybeSingle();
+      supabase.from('profiles').select('nama, no_hp, foto_url, dibuat_at').eq('id', uid).maybeSingle();
+
+  /// Foto wajah (publik, dilihat pelanggan). Mengembalikan alamat publiknya dan menyimpannya di profil.
+  static Future<String> unggahFotoProfil(Uint8List bytes) async {
+    final path = '$uid/profil-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await supabase.storage.from('foto-profil').uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+        );
+    final url = supabase.storage.from('foto-profil').getPublicUrl(path);
+    await supabase.from('profiles').update({'foto_url': url}).eq('id', uid);
+    return url;
+  }
 
   static Future<DataMitra?> mitraSaya() async {
     final r = await supabase

@@ -25,6 +25,7 @@ class PerkiraanTarif {
 class InfoMitra {
   final String nama;
   final String? noHp;
+  final String? fotoUrl;
   final String kendaraan;
   final String? plat;
   final LatLng? posisi;
@@ -33,6 +34,7 @@ class InfoMitra {
   InfoMitra.dari(Map<String, dynamic> r)
       : nama = r['nama'] as String,
         noHp = r['no_hp'] as String?,
+        fotoUrl = r['foto_url'] as String?,
         kendaraan = (r['kendaraan'] as String?) ?? 'motor',
         plat = r['plat'] as String?,
         posisi = r['lat'] == null

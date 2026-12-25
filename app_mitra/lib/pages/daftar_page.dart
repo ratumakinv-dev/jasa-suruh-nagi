@@ -53,6 +53,9 @@ class _DaftarPageState extends State<DaftarPage> {
   final _picker = ImagePicker();
   final _foto = {for (final d in jenisDokumen) d.kode: _Foto()};
   String _jenis = 'motor';
+  String? _fotoProfil; // alamat publik foto wajah
+  Uint8List? _fotoProfilBaru;
+  bool _unggahProfil = false;
   int _ke = 0;
   bool _setuju = false;
   bool _kirim = false;
@@ -68,6 +71,7 @@ class _DaftarPageState extends State<DaftarPage> {
       setState(() {
         _nama.text = (p['nama'] as String?) ?? '';
         _hp.text = _tampilHp((p['no_hp'] as String?) ?? '');
+        _fotoProfil = p['foto_url'] as String?;
       });
     });
     final a = widget.awal;
@@ -115,6 +119,14 @@ class _DaftarPageState extends State<DaftarPage> {
     switch (_ke) {
       case 0:
         if (!_formDiri.currentState!.validate()) return;
+        if (_unggahProfil) {
+          _pesan('Tunggu foto profil selesai diunggah.');
+          return;
+        }
+        if (_fotoProfil == null) {
+          _pesan('Tambahkan foto wajah Anda. Foto ini dilihat pelanggan saat Anda menjemput.');
+          return;
+        }
       case 1:
         if (!_formKendaraan.currentState!.validate()) return;
       case 2:
@@ -141,22 +153,7 @@ class _DaftarPageState extends State<DaftarPage> {
 
   // ---------------- Foto ----------------
   Future<void> _ambil(String jenis) async {
-    final sumber = await showModalBottomSheet<ImageSource>(
-      context: context,
-      showDragHandle: true,
-      builder: (c) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          child: Row(
-            children: [
-              Expanded(child: _pilihSumber(c, Symbols.photo_camera_rounded, 'Kamera', ImageSource.camera)),
-              const SizedBox(width: 12),
-              Expanded(child: _pilihSumber(c, Symbols.photo_library_rounded, 'Galeri', ImageSource.gallery)),
-            ],
-          ),
-        ),
-      ),
-    );
+    final sumber = await _pilihSumberFoto();
     if (sumber == null) return;
     final file = await _picker.pickImage(source: sumber, maxWidth: 1600, maxHeight: 1600, imageQuality: 75);
     if (file == null) return;
@@ -178,6 +175,103 @@ class _DaftarPageState extends State<DaftarPage> {
     } finally {
       if (mounted) setState(() => f.mengunggah = false);
     }
+  }
+
+  Future<void> _ambilProfil() async {
+    final sumber = await _pilihSumberFoto();
+    if (sumber == null) return;
+    final file = await _picker.pickImage(
+        source: sumber, maxWidth: 800, maxHeight: 800, imageQuality: 80, preferredCameraDevice: CameraDevice.front);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    setState(() {
+      _fotoProfilBaru = bytes;
+      _unggahProfil = true;
+    });
+    try {
+      final url = await Api.unggahFotoProfil(bytes);
+      if (mounted) setState(() => _fotoProfil = url);
+      HapticFeedback.selectionClick();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _fotoProfilBaru = null);
+        _pesan('Foto profil gagal diunggah: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _unggahProfil = false);
+    }
+  }
+
+  Future<ImageSource?> _pilihSumberFoto() => showModalBottomSheet<ImageSource>(
+        context: context,
+        showDragHandle: true,
+        builder: (c) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Row(
+              children: [
+                Expanded(child: _pilihSumber(c, Symbols.photo_camera_rounded, 'Kamera', ImageSource.camera)),
+                const SizedBox(width: 12),
+                Expanded(child: _pilihSumber(c, Symbols.photo_library_rounded, 'Galeri', ImageSource.gallery)),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Widget _avatarProfil() {
+    ImageProvider? gambar;
+    if (_fotoProfilBaru != null) {
+      gambar = MemoryImage(_fotoProfilBaru!);
+    } else if (_fotoProfil != null) {
+      gambar = NetworkImage(_fotoProfil!);
+    }
+    return Center(
+      child: Column(
+        children: [
+          GestureDetector(
+            onTap: _kirim ? null : _ambilProfil,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 112,
+                  height: 112,
+                  padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(gradient: Warna.gradasi, shape: BoxShape.circle),
+                  child: CircleAvatar(
+                    backgroundColor: Warna.lautMuda,
+                    backgroundImage: gambar,
+                    child: gambar == null
+                        ? const Icon(Symbols.face_rounded, size: 52, color: Warna.laut, fill: 1)
+                        : (_unggahProfil ? const CircularProgressIndicator(color: Colors.white) : null),
+                  ),
+                ),
+                Positioned(
+                  right: -2,
+                  bottom: 2,
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Warna.kuning,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 3),
+                    ),
+                    child: const Icon(Symbols.photo_camera_rounded, size: 18, color: Warna.navy, fill: 1),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(_fotoProfil == null ? 'Tambah foto wajah' : 'Ganti foto wajah',
+              style: const TextStyle(fontWeight: FontWeight.w800, color: Warna.laut)),
+          const Text('Wajah jelas, tanpa masker/kacamata hitam · dilihat pelanggan',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Warna.redup)),
+          const SizedBox(height: 18),
+        ],
+      ),
+    );
   }
 
   Widget _pilihSumber(BuildContext c, IconData ikon, String label, ImageSource s) => Material(
@@ -374,6 +468,7 @@ class _DaftarPageState extends State<DaftarPage> {
             const _Keuntungan(ikon: Symbols.payments_rounded, teks: 'Dibayar tunai langsung oleh pelanggan'),
             const SizedBox(height: 18),
           ],
+          _avatarProfil(),
           _label('Nama lengkap', 'Sesuai KTP'),
           TextFormField(
             controller: _nama,
@@ -510,6 +605,15 @@ class _DaftarPageState extends State<DaftarPage> {
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Warna.teks)),
         const SizedBox(height: 12),
         _kartuRingkas('Data diri', 0, [
+          if (_fotoProfil != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(children: [
+                CircleAvatar(radius: 24, backgroundImage: NetworkImage(_fotoProfil!)),
+                const SizedBox(width: 10),
+                const Text('Foto wajah', style: TextStyle(color: Warna.redup)),
+              ]),
+            ),
           _barisRingkas(Symbols.person_rounded, _nama.text.trim()),
           _barisRingkas(Symbols.call_rounded, _hp.text.trim()),
         ]),

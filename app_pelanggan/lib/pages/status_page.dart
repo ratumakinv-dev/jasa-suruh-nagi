@@ -739,14 +739,22 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
       child: Row(
         children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: const BoxDecoration(gradient: Warna.gradasi, shape: BoxShape.circle),
-            child: Center(
-              child: Text(
-                m.nama.isEmpty ? '?' : m.nama.characters.first.toUpperCase(),
-                style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
+          GestureDetector(
+            onTap: m.fotoUrl == null ? null : () => _lihatFoto(m),
+            child: Container(
+              width: 58,
+              height: 58,
+              padding: const EdgeInsets.all(2.5),
+              decoration: const BoxDecoration(gradient: Warna.gradasi, shape: BoxShape.circle),
+              child: CircleAvatar(
+                backgroundColor: Warna.lautMuda,
+                backgroundImage: m.fotoUrl == null ? null : NetworkImage(m.fotoUrl!),
+                child: m.fotoUrl != null
+                    ? null
+                    : Text(
+                        m.nama.isEmpty ? '?' : m.nama.characters.first.toUpperCase(),
+                        style: const TextStyle(color: Warna.laut, fontSize: 22, fontWeight: FontWeight.w800),
+                      ),
               ),
             ),
           ),
@@ -780,6 +788,42 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
             _tombolBulat(Symbols.chat_rounded, 'WhatsApp', () => _buka('https://wa.me/${m.noHp}')),
           ],
         ],
+      ),
+    );
+  }
+
+  /// Foto & identitas mitra ukuran besar (untuk mencocokkan wajah dan plat saat dijemput).
+  void _lihatFoto(InfoMitra m) {
+    showDialog<void>(
+      context: context,
+      builder: (c) => Dialog(
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AspectRatio(aspectRatio: 1, child: Image.network(m.fotoUrl!, fit: BoxFit.cover)),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(children: [
+                Text(m.nama, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Warna.teks, width: 2.5),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(m.plat ?? '-',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+                ),
+                const SizedBox(height: 6),
+                Text('${m.kendaraan} · cocokkan wajah dan plat sebelum naik',
+                    textAlign: TextAlign.center, style: const TextStyle(color: Warna.redup)),
+              ]),
+            ),
+          ],
+        ),
       ),
     );
   }

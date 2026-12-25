@@ -47,6 +47,7 @@ class _PesanPageState extends State<PesanPage> {
   Rute? _rute;
   bool _hitung = false;
   bool _kirim = false;
+  bool _akunMitra = false;
 
   bool get _butuhCatatan => widget.layanan.kode == 'beli' || widget.layanan.kode == 'suruh';
 
@@ -68,6 +69,9 @@ class _PesanPageState extends State<PesanPage> {
     super.initState();
     _keLokasiSaya(diam: true);
     _cariMotor();
+    Api.profilSaya().then((p) {
+      if (mounted && p?['peran'] == 'mitra') setState(() => _akunMitra = true);
+    }).catchError((_) {});
   }
 
   @override
@@ -336,6 +340,24 @@ class _PesanPageState extends State<PesanPage> {
                       ],
                     ),
                     const SizedBox(height: 10),
+                    if (_langkah == 0 && _akunMitra) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(color: Warna.kuningMuda, borderRadius: BorderRadius.circular(14)),
+                        child: const Row(children: [
+                          Icon(Symbols.info_rounded, color: Color(0xFFB98500), fill: 1, size: 20),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Akun ini juga akun mitra. Pesanan tidak ditawarkan ke akun Anda sendiri — '
+                              'untuk uji coba, terima dengan akun mitra lain.',
+                              style: TextStyle(fontSize: 12.5, color: Color(0xFF6B4E00)),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ],
                     if (_langkah == 0) _chipMitra(),
                     if (_langkah == 1)
                       Text('Geser peta sampai bendera merah tepat di tujuan.',
