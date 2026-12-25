@@ -8,6 +8,7 @@ import 'firebase_options.dart';
 import 'theme.dart';
 import 'services/api.dart';
 import 'widgets/hapus_akun.dart';
+import 'pages/menunggu_page.dart';
 import 'pages/login_page.dart';
 import 'pages/daftar_page.dart';
 import 'pages/beranda_page.dart';
@@ -93,12 +94,10 @@ class _GerbangMitraState extends State<GerbangMitra> {
         final m = snap.data;
         if (m == null) return DaftarPage(onSelesai: _muatUlang);
         if (m.statusVerifikasi == 'menunggu') {
-          return _Pesan(
-            judul: 'Menunggu verifikasi',
-            isi: 'Pendaftaran dan foto dokumen Anda sudah diterima. Admin akan memeriksanya. '
-                'Anda akan mendapat notifikasi setelah diperiksa.',
-            onCobaLagi: _muatUlang,
-          );
+          final lengkap = m.foto.values.where((p) => p != null).length >= jenisDokumen.length;
+          // Pendaftaran lama / belum lengkap: langsung minta foto dokumen.
+          if (!lengkap) return DaftarPage(awal: m, onSelesai: _muatUlang);
+          return MenungguPage(mitra: m, onMuatUlang: _muatUlang);
         }
         if (m.statusVerifikasi == 'ditolak') return DaftarPage(awal: m, onSelesai: _muatUlang);
         return BerandaPage(awal: m);
