@@ -8,8 +8,19 @@ import { sb } from "@/lib/supabase";
 
 type Cek = "memuat" | "keluar" | "bukan-admin" | "admin";
 
+/** Halaman publik (tanpa login admin), mis. permintaan hapus akun untuk Google Play. */
+const HALAMAN_PUBLIK = ["/hapus-akun"];
+
 /** Membungkus semua halaman: wajib login dengan akun ber-peran admin. */
 export default function AdminGate({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  if (HALAMAN_PUBLIK.some((p) => path === p || path.startsWith(p + "/"))) {
+    return <main className="isi publik">{children}</main>;
+  }
+  return <GerbangAdmin>{children}</GerbangAdmin>;
+}
+
+function GerbangAdmin({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [cek, setCek] = useState<Cek>("memuat");
   const [nama, setNama] = useState("");

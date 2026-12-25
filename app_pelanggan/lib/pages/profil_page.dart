@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../widgets/hapus_akun.dart';
 import '../services/api.dart';
 
 class ProfilPage extends StatefulWidget {
@@ -111,6 +112,13 @@ class _ProfilPageState extends State<ProfilPage> {
                   },
                   icon: const Icon(Symbols.logout_rounded),
                   label: const Text('Keluar'),
+                ),
+                const SizedBox(height: 28),
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: const Color(0xFFD64545)),
+                  onPressed: () => konfirmasiHapusAkun(context),
+                  icon: const Icon(Symbols.person_remove_rounded),
+                  label: const Text('Hapus akun'),
                 ),
               ],
             ],

@@ -12,6 +12,7 @@ import '../services/lokasi.dart';
 import '../services/notif.dart';
 import '../theme.dart';
 import '../util.dart';
+import '../widgets/hapus_akun.dart';
 import '../widgets/pengumuman.dart';
 import '../widgets/rating.dart';
 import 'riwayat_page.dart';
@@ -188,9 +189,14 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
               if (v == 'keluar') {
                 await LayananLokasi.berhenti();
                 await Api.keluar();
+              } else if (v == 'hapus' && context.mounted) {
+                await konfirmasiHapusAkun(context, sebelum: LayananLokasi.berhenti);
               }
             },
-            itemBuilder: (_) => const [PopupMenuItem(value: 'keluar', child: Text('Keluar'))],
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'keluar', child: Text('Keluar')),
+              PopupMenuItem(value: 'hapus', child: Text('Hapus akun', style: TextStyle(color: Color(0xFFD64545)))),
+            ],
           ),
         ],
       ),

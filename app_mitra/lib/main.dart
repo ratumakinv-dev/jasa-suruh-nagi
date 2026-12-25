@@ -7,6 +7,7 @@ import 'config.dart';
 import 'firebase_options.dart';
 import 'theme.dart';
 import 'services/api.dart';
+import 'widgets/hapus_akun.dart';
 import 'pages/login_page.dart';
 import 'pages/daftar_page.dart';
 import 'pages/beranda_page.dart';
@@ -129,6 +130,11 @@ class _Pesan extends StatelessWidget {
             const SizedBox(height: 24),
             FilledButton(onPressed: onCobaLagi, child: const Text('Periksa lagi')),
             TextButton(onPressed: Api.keluar, child: const Text('Keluar')),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: const Color(0xFFD64545)),
+              onPressed: () => konfirmasiHapusAkun(context),
+              child: const Text('Hapus akun'),
+            ),
           ],
         ),
       ),

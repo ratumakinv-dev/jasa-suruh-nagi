@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../services/api.dart';
 import '../theme.dart';
+import '../widgets/hapus_akun.dart';
 
 /// Pendaftaran mitra: data diri + 4 foto dokumen.
 /// Bila [awal] berisi pendaftaran yang ditolak, halaman ini menjadi "Perbaiki & ajukan ulang".
@@ -252,6 +253,11 @@ class _DaftarPageState extends State<DaftarPage> {
               child: Text(_kirim ? 'Mengirim…' : (_perbaiki ? 'Ajukan ulang' : 'Kirim pendaftaran')),
             ),
             TextButton(onPressed: Api.keluar, child: const Text('Keluar')),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: Warna.tenun),
+              onPressed: _kirim ? null : () => konfirmasiHapusAkun(context),
+              child: const Text('Hapus akun'),
+            ),
           ],
         ),
       ),
