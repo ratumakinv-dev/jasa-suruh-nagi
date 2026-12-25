@@ -12,6 +12,9 @@ class AppConfig {
   /// Nomor WhatsApp admin untuk cadangan pesan, format 62xxxxxxxxxx.
   static const waAdmin = String.fromEnvironment('WA_ADMIN', defaultValue: '');
 
+  /// Opsional: kunci API TomTom untuk lapisan lalu lintas di peta (kosong = tidak ditampilkan).
+  static const tomtomKey = String.fromEnvironment('TOMTOM_KEY', defaultValue: '');
+
   /// Titik awal peta: Larantuka.
   static const awalLat = -8.3402;
   static const awalLng = 122.9822;

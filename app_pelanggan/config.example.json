@@ -2,5 +2,6 @@
   "SUPABASE_URL": "https://xxxxxxxx.supabase.co",
   "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_xxxxxxxx",
   "GOOGLE_WEB_CLIENT_ID": "xxxxxxxx.apps.googleusercontent.com",
-  "WA_ADMIN": "6281234567890"
+  "WA_ADMIN": "6281234567890",
+  "TOMTOM_KEY": ""
 }
