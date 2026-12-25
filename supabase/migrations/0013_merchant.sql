@@ -611,3 +611,8 @@ begin
 end $$;
 revoke all on function public._siapkan_hapus_akun(uuid) from public, anon, authenticated;
 grant execute on function public._siapkan_hapus_akun(uuid) to service_role;
+
+-- Fungsi trigger tidak perlu bisa dipanggil langsung lewat API
+revoke all on function public._notif_merchant() from public, anon, authenticated;
+revoke all on function public._jaga_merchant() from public, anon, authenticated;
+revoke all on function public._jaga_order_makanan() from public, anon, authenticated;
