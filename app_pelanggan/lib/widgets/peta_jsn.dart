@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -145,7 +146,7 @@ class _CatTetes extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
     final r = s.width / 2;
-    final path = Path()
+    final path = ui.Path()
       ..moveTo(r, s.height)
       ..cubicTo(r * .55, s.height * .78, 0, s.height * .62, 0, r)
       ..arcToPoint(Offset(s.width, r), radius: Radius.circular(r))
