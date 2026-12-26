@@ -818,7 +818,7 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
       child: Row(
         children: [
           GestureDetector(
-            onTap: m.fotoUrl == null ? null : () => _lihatFoto(m),
+            onTap: () => _lihatFoto(m),
             child: Container(
               width: 58,
               height: 58,
@@ -851,7 +851,10 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
                           style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
                     ),
                     const SizedBox(width: 6),
-                    Text(m.kendaraan, style: const TextStyle(color: Warna.redup)),
+                    Flexible(
+                      child: Text(m.ringkasKendaraan,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Warna.redup)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 2),
@@ -880,7 +883,7 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AspectRatio(aspectRatio: 1, child: Image.network(m.fotoUrl!, fit: BoxFit.cover)),
+            if (m.fotoUrl != null) AspectRatio(aspectRatio: 1, child: Image.network(m.fotoUrl!, fit: BoxFit.cover)),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Column(children: [
@@ -896,8 +899,25 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
                 ),
                 const SizedBox(height: 6),
-                Text('${m.kendaraan} · cocokkan wajah dan plat sebelum naik',
-                    textAlign: TextAlign.center, style: const TextStyle(color: Warna.redup)),
+                Text(
+                    [m.jenis, if (m.merk != null) m.merk!, if (m.warna != null) m.warna!, if (m.tahun != null) '${m.tahun}']
+                        .join(' · '),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontWeight: FontWeight.w700, color: Warna.teks)),
+                if (m.kelengkapan.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
+                    for (final k in m.kelengkapan)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(color: Warna.lautMuda, borderRadius: BorderRadius.circular(99)),
+                        child: Text(k, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Warna.navy)),
+                      ),
+                  ]),
+                ],
+                const SizedBox(height: 8),
+                const Text('Cocokkan wajah, plat & kendaraan sebelum naik',
+                    textAlign: TextAlign.center, style: TextStyle(color: Warna.redup)),
               ]),
             ),
           ],

@@ -49,6 +49,7 @@ class _DaftarPageState extends State<DaftarPage> {
   final _merk = TextEditingController();
   final _warna = TextEditingController();
   final _tahun = TextEditingController();
+  final _lengkap = <String>{};
   final _picker = ImagePicker();
   final _foto = {for (final d in jenisDokumen) d.kode: _Foto()};
   String _jenis = 'motor';
@@ -80,6 +81,7 @@ class _DaftarPageState extends State<DaftarPage> {
       _merk.text = a.merk ?? '';
       _warna.text = a.warna ?? '';
       _tahun.text = a.tahun?.toString() ?? '';
+      _lengkap.addAll(a.kelengkapan);
       for (final e in a.foto.entries) {
         final path = e.value;
         if (path == null) continue;
@@ -309,6 +311,7 @@ class _DaftarPageState extends State<DaftarPage> {
         merk: _merk.text.trim(),
         warna: _warna.text.trim(),
         tahun: int.parse(_tahun.text.trim()),
+        kelengkapan: [for (final k in kelengkapanUntuk(_jenis)) if (_lengkap.contains(k)) k],
         foto: {for (final e in _foto.entries) e.key: e.value.path!},
         ajukanUlang: _perbaiki,
       );
@@ -517,11 +520,32 @@ class _DaftarPageState extends State<DaftarPage> {
                 dipilih: _jenis == k.kode,
                 onTap: () {
                   HapticFeedback.selectionClick();
-                  setState(() => _jenis = k.kode);
+                  setState(() {
+                    _jenis = k.kode;
+                    _lengkap.retainAll(kelengkapanUntuk(k.kode));
+                  });
                 },
               ),
             ),
           const SizedBox(height: 8),
+          _label('Kelengkapan', 'Centang yang Anda punya — tampil ke pelanggan'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final k in kelengkapanUntuk(_jenis))
+                FilterChip(
+                  label: Text(k),
+                  selected: _lengkap.contains(k),
+                  showCheckmark: true,
+                  selectedColor: Warna.lautMuda,
+                  checkmarkColor: Warna.laut,
+                  side: BorderSide(color: _lengkap.contains(k) ? Warna.laut : Warna.garis),
+                  onSelected: (v) => setState(() => v ? _lengkap.add(k) : _lengkap.remove(k)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
           _label('Merk & tipe', 'Contoh: Honda Vario 125, Toyota Avanza'),
           TextFormField(
             controller: _merk,
@@ -668,6 +692,7 @@ class _DaftarPageState extends State<DaftarPage> {
           _barisRingkas(Symbols.badge_rounded,
               '${_merk.text.trim()} · ${_warna.text.trim()} · ${_tahun.text.trim()}'),
           _barisRingkas(Symbols.pin_rounded, _plat.text.trim().toUpperCase()),
+          if (_lengkap.isNotEmpty) _barisRingkas(Symbols.checklist_rounded, _lengkap.join(', ')),
         ]),
         const SizedBox(height: 10),
         _kartuRingkas('Dokumen', 2, [

@@ -20,12 +20,18 @@ class _DaftarAkunPageState extends State<DaftarAkunPage> {
   final _sandi = TextEditingController();
   final _ulang = TextEditingController();
   bool _proses = false;
+  bool _pakaiHp = true;
 
   Future<void> _daftar() async {
     if (!_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     setState(() => _proses = true);
     try {
+      if (_pakaiHp) {
+        await Auth.daftarHp(nama: _nama.text, noHp: _hp.text, sandi: _sandi.text);
+        if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+        return;
+      }
       final perluKonfirmasi = await Auth.daftar(
         nama: _nama.text,
         noHp: _hp.text,
@@ -75,7 +81,27 @@ class _DaftarAkunPageState extends State<DaftarAkunPage> {
               tunda: Duration(milliseconds: 60),
               child: Text('Setelah ini, lengkapi data kendaraan Anda.', style: TextStyle(color: Warna.redup)),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 18),
+            Muncul(
+              tunda: const Duration(milliseconds: 90),
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: true, icon: Icon(Symbols.phone_iphone_rounded), label: Text('Nomor HP')),
+                  ButtonSegment(value: false, icon: Icon(Symbols.mail_rounded), label: Text('Email')),
+                ],
+                selected: {_pakaiHp},
+                showSelectedIcon: false,
+                onSelectionChanged: (v) => setState(() => _pakaiHp = v.first),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _pakaiHp
+                  ? 'Tanpa email. Anda masuk dengan nomor HP & password ini.'
+                  : 'Pakai email bila ingin bisa mengatur ulang password sendiri lewat email.',
+              style: const TextStyle(fontSize: 12.5, color: Warna.redup),
+            ),
+            const SizedBox(height: 16),
             Muncul(
               tunda: const Duration(milliseconds: 120),
               child: KolomInput(
@@ -91,7 +117,7 @@ class _DaftarAkunPageState extends State<DaftarAkunPage> {
               tunda: const Duration(milliseconds: 180),
               child: KolomInput(
                 controller: _hp,
-                hint: 'Nomor HP / WhatsApp',
+                hint: _pakaiHp ? 'Nomor HP / WhatsApp (untuk masuk)' : 'Nomor HP / WhatsApp',
                 ikon: Symbols.phone_iphone_rounded,
                 keyboard: TextInputType.phone,
                 autofill: const [AutofillHints.telephoneNumber],
@@ -101,8 +127,8 @@ class _DaftarAkunPageState extends State<DaftarAkunPage> {
                 },
               ),
             ),
-            const SizedBox(height: 14),
-            Muncul(
+            if (!_pakaiHp) const SizedBox(height: 14),
+            if (!_pakaiHp) Muncul(
               tunda: const Duration(milliseconds: 240),
               child: KolomInput(
                 controller: _email,

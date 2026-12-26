@@ -16,3 +16,27 @@ const jenisKendaraan = <JenisKendaraan>[
 
 JenisKendaraan kendaraanDari(String? kode) =>
     jenisKendaraan.firstWhere((k) => k.kode == kode, orElse: () => jenisKendaraan.first);
+
+/// Pilihan kelengkapan kendaraan menurut jenisnya (disimpan di mitra.kelengkapan).
+List<String> kelengkapanUntuk(String? kode) => switch (kode) {
+      'motor' || 'motor_matic' => const [
+          'Helm penumpang',
+          'Jas hujan penumpang',
+          'Masker / penutup kepala',
+          'Tas / box antar barang',
+          'Box makanan',
+          'Spion lengkap',
+          'Lampu & sein normal',
+        ],
+      'bentor' => const ['Atap / kanopi', 'Jas hujan penumpang', 'Tali pengikat barang', 'Lampu & sein normal'],
+      'mobil' || 'minibus' => const [
+          'AC',
+          'Sabuk pengaman semua kursi',
+          'Bagasi',
+          'Charger HP',
+          'P3K',
+          'Ban serep',
+        ],
+      'pickup' || 'truk' => const ['Terpal', 'Tali pengikat', 'Bak tertutup', 'Bak terbuka', 'Bantuan angkat barang', 'Ban serep'],
+      _ => const [],
+    };

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../theme.dart';
+import '../widgets/foto_profil.dart';
 import '../widgets/hapus_akun.dart';
 import '../services/api.dart';
 
@@ -20,6 +22,8 @@ class _ProfilPageState extends State<ProfilPage> {
   final _hp = TextEditingController();
   final _form = GlobalKey<FormState>();
   bool _simpan = false;
+  String? _foto;
+  bool _gantiFoto = false;
 
   @override
   void initState() {
@@ -28,7 +32,23 @@ class _ProfilPageState extends State<ProfilPage> {
       if (p == null || !mounted) return;
       _nama.text = (p['nama'] as String?) ?? '';
       _hp.text = (p['no_hp'] as String?) ?? '';
+      setState(() => _foto = p['foto_url'] as String?);
     });
+  }
+
+  Future<void> _ubahFoto() async {
+    final bytes = await pilihFotoProfil(context);
+    if (bytes == null) return;
+    setState(() => _gantiFoto = true);
+    try {
+      final url = await Api.unggahFotoProfil(bytes);
+      if (mounted) setState(() => _foto = url);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Foto profil diperbarui.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal mengganti foto: $e')));
+    } finally {
+      if (mounted) setState(() => _gantiFoto = false);
+    }
   }
 
   /// 0812... / +62812... / 62812... -> 62812...
@@ -80,6 +100,31 @@ class _ProfilPageState extends State<ProfilPage> {
                     style: TextStyle(fontSize: 16),
                   ),
                 ),
+              Center(
+                child: AvatarUbah(foto: _foto, nama: _nama.text, memuat: _gantiFoto, onTap: _ubahFoto),
+              ),
+              const SizedBox(height: 8),
+              Center(
+                child: TextButton(
+                  onPressed: _gantiFoto ? null : _ubahFoto,
+                  child: Text(_foto == null ? 'Tambah foto profil' : 'Ganti foto profil'),
+                ),
+              ),
+              Container(
+                margin: const EdgeInsets.only(bottom: 18),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: Warna.lautMuda, borderRadius: BorderRadius.circular(16)),
+                child: Row(children: [
+                  const Icon(Symbols.mail_rounded, color: Warna.laut, fill: 1),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Akun terdaftar', style: TextStyle(fontSize: 12, color: Warna.redup)),
+                      Text(Api.caraMasuk, style: const TextStyle(fontWeight: FontWeight.w700, color: Warna.teks)),
+                    ]),
+                  ),
+                ]),
+              ),
               TextFormField(
                 controller: _nama,
                 decoration: const InputDecoration(labelText: 'Nama'),

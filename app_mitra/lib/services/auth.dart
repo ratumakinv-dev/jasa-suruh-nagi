@@ -13,6 +13,23 @@ class Auth {
     return null;
   }
 
+  /// Untuk kolom masuk: boleh email atau nomor HP.
+  static String? cekEmailAtauHp(String? v) {
+    final s = (v ?? '').trim();
+    if (s.isEmpty) return 'Isi email atau nomor HP';
+    if (s.contains('@')) return cekEmail(s);
+    return normalNomorHp(s) == null ? 'Nomor HP belum benar (contoh 0812xxxxxxxx)' : null;
+  }
+
+  /// Isian "email atau nomor HP" → email login Supabase.
+  static String emailLogin(String isian) {
+    final s = isian.trim();
+    if (s.contains('@')) return s;
+    return '${normalNomorHp(s)}@$domainAkunHp';
+  }
+
+  static bool isianNomorHp(String isian) => !isian.contains('@') && normalNomorHp(isian) != null;
+
   static String? cekSandi(String? v) {
     if ((v ?? '').isEmpty) return 'Password wajib diisi';
     if (v!.length < 6) return 'Minimal 6 karakter';
@@ -25,8 +42,25 @@ class Auth {
     return s;
   }
 
-  static Future<void> masuk(String email, String sandi) async {
-    await supabase.auth.signInWithPassword(email: email.trim(), password: sandi);
+  /// [isian] boleh email atau nomor HP (akun yang daftar dengan nomor HP).
+  static Future<void> masuk(String isian, String sandi) async {
+    await supabase.auth.signInWithPassword(email: emailLogin(isian), password: sandi);
+  }
+
+  /// Daftar tanpa email: akun dibuat server (Edge Function "daftar-hp"), lalu langsung masuk.
+  static Future<void> daftarHp({required String nama, required String noHp, required String sandi}) async {
+    final hp = normalNomorHp(noHp);
+    if (hp == null) throw const AuthException('Nomor HP belum benar');
+    try {
+      final r = await supabase.functions
+          .invoke('daftar-hp', method: HttpMethod.post, body: {'nama': nama.trim(), 'hp': hp, 'sandi': sandi});
+      final d = r.data;
+      if (d is! Map || d['ok'] != true) throw const AuthException('Pendaftaran gagal. Coba lagi.');
+    } on FunctionException catch (e) {
+      final d = e.details;
+      throw AuthException(d is Map && d['galat'] is String ? d['galat'] as String : 'Pendaftaran gagal (${e.status}).');
+    }
+    await supabase.auth.signInWithPassword(email: '$hp@$domainAkunHp', password: sandi);
   }
 
   /// Mengembalikan true bila pengguna harus konfirmasi email dulu.
@@ -64,7 +98,7 @@ class Auth {
   static String pesan(Object e) {
     final s = e is AuthException ? e.message : e.toString();
     final k = s.toLowerCase();
-    if (k.contains('invalid login credentials')) return 'Email atau password salah.';
+    if (k.contains('invalid login credentials')) return 'Email / nomor HP atau password salah.';
     if (k.contains('email not confirmed')) return 'Email belum dikonfirmasi. Cek kotak masuk email Anda.';
     if (k.contains('already registered') || k.contains('already been registered')) {
       return 'Email ini sudah terdaftar. Silakan masuk.';

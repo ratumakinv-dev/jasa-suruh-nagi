@@ -90,6 +90,12 @@ export default function PeriksaMitra({
                   {mitra.merk_kendaraan} · {mitra.warna_kendaraan ?? "-"} · {mitra.tahun_kendaraan ?? "-"}
                 </>
               )}
+              {!!mitra.kelengkapan?.length && (
+                <>
+                  <br />
+                  Kelengkapan: {mitra.kelengkapan.join(", ")}
+                </>
+              )}
               {mitra.diajukan_at && <> · diajukan {waktu(mitra.diajukan_at)}</>}
             </span>
           </div>

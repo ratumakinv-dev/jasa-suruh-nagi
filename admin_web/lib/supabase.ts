@@ -71,6 +71,7 @@ export type Mitra = {
   merk_kendaraan?: string | null;
   warna_kendaraan?: string | null;
   tahun_kendaraan?: number | null;
+  kelengkapan?: string[] | null;
   alasan_tolak?: string | null;
   diajukan_at?: string | null;
   diverifikasi_at?: string | null;

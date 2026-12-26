@@ -127,7 +127,36 @@ class Pesanan {
   int get jumlahItem => items.fold(0, (s, i) => s + i.jumlah);
 }
 
+/// Akun yang daftar dengan nomor HP memakai email internal ini (tidak pernah dikirimi email).
+const domainAkunHp = 'hp.jasasuruhnagi.id';
+
+/// Ubah nomor HP (08…, +62…, 62…) ke bentuk 62xxxxxxxxxx. null bila tidak sah.
+String? normalNomorHp(String v) {
+  var d = v.replaceAll(RegExp(r'[^0-9]'), '');
+  if (d.startsWith('0')) d = '62${d.substring(1)}';
+  if (d.startsWith('8')) d = '62$d';
+  if (!d.startsWith('62') || d.length < 10 || d.length > 15) return null;
+  return d;
+}
+
 class Api {
+  /// Email akun yang login; null bila akun nomor HP.
+  static String? get emailAkun {
+    final e = supabase.auth.currentUser?.email;
+    if (e == null || e.isEmpty || e.endsWith('@$domainAkunHp')) return null;
+    return e;
+  }
+
+  /// Cara masuk akun ini, untuk ditampilkan di profil.
+  static String get caraMasuk {
+    final u = supabase.auth.currentUser;
+    if (u == null) return '-';
+    final e = u.email ?? '';
+    if (e.endsWith('@$domainAkunHp')) return 'Nomor HP +${e.split('@').first}';
+    final google = (u.appMetadata['providers'] as List?)?.contains('google') ?? u.appMetadata['provider'] == 'google';
+    return google ? 'Google · $e' : 'Email · $e';
+  }
+
   // ---------- Login ----------
   static bool _googleSiap = false;
 
@@ -154,6 +183,19 @@ class Api {
       await GoogleSignIn.instance.signOut();
     } catch (_) {}
     await supabase.auth.signOut();
+  }
+
+  /// Foto profil pemilik ke bucket publik "foto-profil/<uid>/".
+  static Future<String> unggahFotoProfil(Uint8List bytes) async {
+    final path = '$uid/profil-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await supabase.storage.from('foto-profil').uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+        );
+    final url = supabase.storage.from('foto-profil').getPublicUrl(path);
+    await supabase.from('profiles').update({'foto_url': url}).eq('id', uid);
+    return url;
   }
 
   static Future<Map<String, dynamic>?> profilSaya() =>

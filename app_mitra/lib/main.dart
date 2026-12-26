@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -7,6 +8,7 @@ import 'config.dart';
 import 'firebase_options.dart';
 import 'theme.dart';
 import 'services/api.dart';
+import 'services/notif_tawaran.dart';
 import 'widgets/hapus_akun.dart';
 import 'pages/menunggu_page.dart';
 import 'pages/login_page.dart';
@@ -14,13 +16,25 @@ import 'pages/daftar_page.dart';
 import 'pages/beranda_page.dart';
 import 'pages/splash_page.dart';
 
+/// Pesan FCM saat aplikasi di latar belakang / tertutup.
+/// Tawaran order datang sebagai pesan data → tampilkan notifikasi bertombol.
+@pragma('vm:entry-point')
+Future<void> latarBelakangFcm(RemoteMessage m) async {
+  if (m.data['jenis'] != 'tawaran') return;
+  await NotifTawaran.tampilkan(m.data);
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    FirebaseMessaging.onBackgroundMessage(latarBelakangFcm);
   } catch (_) {
     // tanpa Firebase: aplikasi tetap jalan, hanya tanpa notifikasi push
   }
+  try {
+    await NotifTawaran.siapkan();
+  } catch (_) {}
   if (AppConfig.supabaseUrl.isEmpty || AppConfig.supabaseKey.isEmpty) {
     runApp(const MaterialApp(
       home: Scaffold(

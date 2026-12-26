@@ -13,6 +13,7 @@ import '../kendaraan.dart';
 import '../services/api.dart';
 import '../services/lokasi.dart';
 import '../services/notif.dart';
+import '../services/notif_tawaran.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets/hapus_akun.dart';
@@ -40,6 +41,9 @@ const _statusMitra = {
   'dijemput': 'Di titik jemput',
   'dalam_perjalanan': 'Mengantar ke tujuan',
 };
+
+/// Lama tawaran berlaku (sama dengan _waktu_tawar() di database).
+const _detikTawar = 45;
 
 class BerandaPage extends StatefulWidget {
   final DataMitra awal;
@@ -70,6 +74,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
 
   RealtimeChannel? _channel;
   StreamSubscription<dynamic>? _subNotif;
+  StreamSubscription<dynamic>? _subAksi;
   Timer? _poll;
   Timer? _detik;
   final _bunyi = AudioPlayer();
@@ -90,6 +95,12 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
     Notif.mulai();
     _subNotif = Notif.pesanMasuk.listen((_) => _muat());
     Notif.saatDiketuk((_) => _muat());
+    _subAksi = NotifTawaran.aksi.listen(_aksiNotif);
+    final t = NotifTawaran.tertunda;
+    NotifTawaran.tertunda = null;
+    if (t != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _aksiNotif(t));
+    }
     _muat();
     _muatPendapatan();
     _muatProfil();
@@ -100,6 +111,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     if (_channel != null) supabase.removeChannel(_channel!);
     _subNotif?.cancel();
+    _subAksi?.cancel();
     _poll?.cancel();
     _detik?.cancel();
     _bunyi.dispose();
@@ -179,6 +191,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
     final t = _tawaran.isEmpty ? null : _tawaran.first;
     if (t != null && _tawaranBerbunyi != t.id) {
       _tawaranBerbunyi = t.id;
+      NotifTawaran.tutupSemua(); // layar tawaran sudah tampil di aplikasi
       _bunyi.play(AssetSource('tawaran.wav'));
       HapticFeedback.heavyImpact();
     } else if (t == null && _tawaranBerbunyi != null) {
@@ -213,6 +226,16 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
       _pesan('Gagal: $e');
     } finally {
       if (mounted) setState(() => _ubahAktif = false);
+    }
+  }
+
+  /// Tombol TERIMA di notifikasi (aplikasi dibuka) atau notifikasi diketuk.
+  Future<void> _aksiNotif(({String aksi, Map<String, dynamic> data}) a) async {
+    final id = int.tryParse('${a.data['tawaran_id'] ?? ''}');
+    if (a.aksi == NotifTawaran.idTerima && id != null) {
+      await _aksi(() => Api.terima(id), berhasil: 'Order diterima. Menuju titik jemput.');
+    } else {
+      await _muat(); // tampilkan layar tawaran
     }
   }
 
@@ -560,7 +583,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
 
   // ---------- Layar tawaran (penuh, dengan hitung mundur) ----------
   Widget _layarTawaran(Tawaran t) {
-    final sisa = t.kedaluwarsa.difference(DateTime.now()).inSeconds.clamp(0, 30);
+    final sisa = t.kedaluwarsa.difference(DateTime.now()).inSeconds.clamp(0, _detikTawar);
     final jarakJemput = t.jarakKeJemputM == null
         ? '-'
         : t.jarakKeJemputM! < 1000
@@ -607,7 +630,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
                           fit: StackFit.expand,
                           children: [
                             CircularProgressIndicator(
-                              value: sisa / 30,
+                              value: sisa / _detikTawar,
                               strokeWidth: 5,
                               backgroundColor: Colors.white24,
                               color: sisa <= 10 ? Warna.kuning : Colors.white,
@@ -1050,6 +1073,28 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 6),
+                    _barisIdentitas(Symbols.two_wheeler_rounded, 'Merk & tipe', m.merk ?? '-'),
+                    _barisIdentitas(Symbols.palette_rounded, 'Warna', m.warna ?? '-'),
+                    _barisIdentitas(Symbols.calendar_month_rounded, 'Tahun', m.tahun?.toString() ?? '-',
+                        akhir: m.kelengkapan.isEmpty),
+                    if (m.kelengkapan.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      const Text('Kelengkapan', style: TextStyle(fontSize: 12.5, color: Warna.redup)),
+                      const SizedBox(height: 6),
+                      Wrap(spacing: 6, runSpacing: 6, children: [
+                        for (final k in m.kelengkapan)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(color: Warna.lautMuda, borderRadius: BorderRadius.circular(99)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Symbols.check_rounded, size: 14, color: Warna.laut),
+                              const SizedBox(width: 4),
+                              Text(k, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Warna.navy)),
+                            ]),
+                          ),
+                      ]),
+                    ],
                   ],
                 ),
               ),
@@ -1061,6 +1106,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
                   children: [
                     _barisIdentitas(Symbols.badge_rounded, 'Nama lengkap', _nama.isEmpty ? '-' : _nama),
                     _barisIdentitas(Symbols.call_rounded, 'Nomor HP / WA', _hp == null ? '-' : '+$_hp'),
+                    _barisIdentitas(Symbols.mail_rounded, 'Akun', Api.caraMasuk),
                     _barisIdentitas(Symbols.verified_user_rounded, 'Status', 'Mitra disetujui admin'),
                     _barisIdentitas(Symbols.calendar_month_rounded, 'Bergabung', tgl(_bergabung)),
                     _barisIdentitas(Symbols.task_alt_rounded, 'Order selesai', '$_selesaiTotal (50 terakhir)',

@@ -76,25 +76,33 @@ async function aksesToken(sa: ServiceAccount): Promise<string> {
 }
 
 async function kirimSatu(sa: ServiceAccount, akses: string, token: string, p: Permintaan) {
+  // Tawaran order ke mitra dikirim sebagai pesan DATA saja: aplikasi JSN Mitra
+  // sendiri yang menampilkan notifikasi bertombol TERIMA / TOLAK.
+  const tawaran = p.data?.jenis === "tawaran";
+  const message = tawaran
+    ? {
+      token,
+      data: { ...(p.data ?? {}), judul: p.title, isi: p.body },
+      android: { priority: "HIGH", ttl: `${p.data?.detik ?? "45"}s` },
+    }
+    : {
+      token,
+      notification: { title: p.title, body: p.body },
+      data: p.data ?? {},
+      android: {
+        priority: "HIGH",
+        ttl: p.channel === "order" ? "45s" : "3600s",
+        notification: {
+          sound: "default",
+          default_vibrate_timings: true,
+          notification_priority: "PRIORITY_MAX",
+        },
+      },
+    };
   const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
     method: "POST",
     headers: { authorization: `Bearer ${akses}`, "content-type": "application/json" },
-    body: JSON.stringify({
-      message: {
-        token,
-        notification: { title: p.title, body: p.body },
-        data: p.data ?? {},
-        android: {
-          priority: "HIGH",
-          ttl: p.channel === "order" ? "30s" : "3600s",
-          notification: {
-            sound: "default",
-            default_vibrate_timings: true,
-            notification_priority: "PRIORITY_MAX",
-          },
-        },
-      },
-    }),
+    body: JSON.stringify({ message }),
   });
   return { token: token.slice(0, 12) + "…", status: res.status, ok: res.ok, galat: res.ok ? undefined : await res.text() };
 }

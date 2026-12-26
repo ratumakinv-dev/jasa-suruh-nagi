@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -31,6 +33,25 @@ class InfoMitra {
   final LatLng? posisi;
   final double? ratingRata;
   final int jumlahRating;
+  final String? merk, warna;
+  final int? tahun;
+  final List<String> kelengkapan;
+
+  static const _namaJenis = {
+    'motor': 'Motor',
+    'motor_matic': 'Motor matic',
+    'bentor': 'Bentor',
+    'mobil': 'Mobil',
+    'minibus': 'Minibus',
+    'pickup': 'Pick-up',
+    'truk': 'Truk',
+  };
+  String get jenis => _namaJenis[kendaraan] ?? kendaraan;
+
+  /// Contoh: "Honda Vario 125 · Hitam" (atau jenis kendaraan bila merk belum diisi).
+  String get ringkasKendaraan =>
+      [merk ?? jenis, if (warna != null) warna!].join(' · ');
+
   InfoMitra.dari(Map<String, dynamic> r)
       : nama = r['nama'] as String,
         noHp = r['no_hp'] as String?,
@@ -41,7 +62,11 @@ class InfoMitra {
             ? null
             : LatLng((r['lat'] as num).toDouble(), (r['lng'] as num).toDouble()),
         ratingRata = (r['rating_rata'] as num?)?.toDouble(),
-        jumlahRating = (r['jumlah_rating'] as num?)?.toInt() ?? 0;
+        jumlahRating = (r['jumlah_rating'] as num?)?.toInt() ?? 0,
+        merk = r['merk_kendaraan'] as String?,
+        warna = r['warna_kendaraan'] as String?,
+        tahun = (r['tahun_kendaraan'] as num?)?.toInt(),
+        kelengkapan = [for (final k in (r['kelengkapan'] as List?) ?? const []) k as String];
 }
 
 /// Toko / warung untuk layanan Makanan.
@@ -89,7 +114,36 @@ class MenuToko {
         tersedia = (r['tersedia'] as bool?) ?? true;
 }
 
+/// Akun yang daftar dengan nomor HP memakai email internal ini (tidak pernah dikirimi email).
+const domainAkunHp = 'hp.jasasuruhnagi.id';
+
+/// Ubah nomor HP (08…, +62…, 62…) ke bentuk 62xxxxxxxxxx. null bila tidak sah.
+String? normalNomorHp(String v) {
+  var d = v.replaceAll(RegExp(r'[^0-9]'), '');
+  if (d.startsWith('0')) d = '62${d.substring(1)}';
+  if (d.startsWith('8')) d = '62$d';
+  if (!d.startsWith('62') || d.length < 10 || d.length > 15) return null;
+  return d;
+}
+
 class Api {
+  /// Email akun yang login; null bila akun nomor HP.
+  static String? get emailAkun {
+    final e = supabase.auth.currentUser?.email;
+    if (e == null || e.isEmpty || e.endsWith('@$domainAkunHp')) return null;
+    return e;
+  }
+
+  /// Cara masuk akun ini, untuk ditampilkan di profil.
+  static String get caraMasuk {
+    final u = supabase.auth.currentUser;
+    if (u == null) return '-';
+    final e = u.email ?? '';
+    if (e.endsWith('@$domainAkunHp')) return 'Nomor HP +${e.split('@').first}';
+    final google = (u.appMetadata['providers'] as List?)?.contains('google') ?? u.appMetadata['provider'] == 'google';
+    return google ? 'Google · $e' : 'Email · $e';
+  }
+
   // ---------- Login ----------
   static bool _googleSiap = false;
 
@@ -137,6 +191,20 @@ class Api {
   static Future<void> simpanProfil({required String nama, required String noHp}) async {
     final uid = supabase.auth.currentUser!.id;
     await supabase.from('profiles').update({'nama': nama, 'no_hp': noHp}).eq('id', uid);
+  }
+
+  /// Foto profil ke bucket publik "foto-profil/<uid>/", lalu simpan URL-nya.
+  static Future<String> unggahFotoProfil(Uint8List bytes) async {
+    final uid = supabase.auth.currentUser!.id;
+    final path = '$uid/profil-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await supabase.storage.from('foto-profil').uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+        );
+    final url = supabase.storage.from('foto-profil').getPublicUrl(path);
+    await supabase.from('profiles').update({'foto_url': url}).eq('id', uid);
+    return url;
   }
 
   // ---------- Layanan & tarif ----------

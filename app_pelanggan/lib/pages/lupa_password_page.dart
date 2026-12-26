@@ -73,6 +73,22 @@ class _LupaPasswordPageState extends State<LupaPasswordPage> {
                   : 'Kami akan mengirim kode ke email Anda.',
               style: const TextStyle(color: Warna.redup),
             ),
+            if (!_kodeTerkirim) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: Warna.lautMuda, borderRadius: BorderRadius.circular(14)),
+                child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Symbols.phone_iphone_rounded, color: Warna.laut, size: 20),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text('Daftar dengan nomor HP? Password tidak bisa direset lewat email — '
+                        'hubungi admin JSN untuk dibantu.',
+                        style: TextStyle(fontSize: 12.5, color: Warna.teks)),
+                  ),
+                ]),
+              ),
+            ],
             const SizedBox(height: 22),
             KolomInput(
               controller: _email,

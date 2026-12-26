@@ -18,10 +18,11 @@ class DataMitra {
   final String? alasanTolak;
   final String? merk, warna;
   final int? tahun;
+  final List<String> kelengkapan;
   /// Path foto di bucket dokumen-mitra, kunci: lihat [jenisDokumen]
   final Map<String, String?> foto;
   DataMitra(this.kendaraan, this.plat, this.statusVerifikasi, this.aktif,
-      {this.alasanTolak, this.merk, this.warna, this.tahun, this.foto = const {}});
+      {this.alasanTolak, this.merk, this.warna, this.tahun, this.kelengkapan = const [], this.foto = const {}});
 }
 
 /// Jenis foto dokumen pendaftaran mitra.
@@ -118,7 +119,36 @@ class OrderAktif {
         ];
 }
 
+/// Akun yang daftar dengan nomor HP memakai email internal ini (tidak pernah dikirimi email).
+const domainAkunHp = 'hp.jasasuruhnagi.id';
+
+/// Ubah nomor HP (08…, +62…, 62…) ke bentuk 62xxxxxxxxxx. null bila tidak sah.
+String? normalNomorHp(String v) {
+  var d = v.replaceAll(RegExp(r'[^0-9]'), '');
+  if (d.startsWith('0')) d = '62${d.substring(1)}';
+  if (d.startsWith('8')) d = '62$d';
+  if (!d.startsWith('62') || d.length < 10 || d.length > 15) return null;
+  return d;
+}
+
 class Api {
+  /// Email akun yang login; null bila akun nomor HP.
+  static String? get emailAkun {
+    final e = supabase.auth.currentUser?.email;
+    if (e == null || e.isEmpty || e.endsWith('@$domainAkunHp')) return null;
+    return e;
+  }
+
+  /// Cara masuk akun ini, untuk ditampilkan di profil.
+  static String get caraMasuk {
+    final u = supabase.auth.currentUser;
+    if (u == null) return '-';
+    final e = u.email ?? '';
+    if (e.endsWith('@$domainAkunHp')) return 'Nomor HP +${e.split('@').first}';
+    final google = (u.appMetadata['providers'] as List?)?.contains('google') ?? u.appMetadata['provider'] == 'google';
+    return google ? 'Google · $e' : 'Email · $e';
+  }
+
   // ---------- Login ----------
   static bool _googleSiap = false;
 
@@ -171,7 +201,7 @@ class Api {
     final r = await supabase
         .from('mitra')
         .select('kendaraan, plat, status_verifikasi, aktif, alasan_tolak, '
-            'merk_kendaraan, warna_kendaraan, tahun_kendaraan, '
+            'merk_kendaraan, warna_kendaraan, tahun_kendaraan, kelengkapan, '
             '${jenisDokumen.map((d) => 'foto_${d.kode}').join(', ')}')
         .eq('profile_id', uid)
         .maybeSingle();
@@ -185,6 +215,7 @@ class Api {
       merk: r['merk_kendaraan'] as String?,
       warna: r['warna_kendaraan'] as String?,
       tahun: r['tahun_kendaraan'] as int?,
+      kelengkapan: [for (final k in (r['kelengkapan'] as List?) ?? const []) k as String],
       foto: {for (final d in jenisDokumen) d.kode: r['foto_${d.kode}'] as String?},
     );
   }
@@ -212,6 +243,7 @@ class Api {
     required String merk,
     required String warna,
     required int tahun,
+    required List<String> kelengkapan,
     required Map<String, String> foto,
     bool ajukanUlang = false,
   }) async {
@@ -224,6 +256,7 @@ class Api {
       'merk_kendaraan': merk,
       'warna_kendaraan': warna,
       'tahun_kendaraan': tahun,
+      'kelengkapan': kelengkapan,
       for (final e in foto.entries) 'foto_${e.key}': e.value,
     }, onConflict: 'profile_id');
     if (ajukanUlang) await supabase.rpc('ajukan_ulang_verifikasi');

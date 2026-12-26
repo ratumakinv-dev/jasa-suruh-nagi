@@ -12,6 +12,7 @@ import '../services/api.dart';
 import '../services/notif.dart';
 import '../theme.dart';
 import '../util.dart';
+import '../widgets/foto_profil.dart';
 import '../widgets/hapus_akun.dart';
 import '../widgets/ui.dart';
 import 'daftar_toko_page.dart';
@@ -30,6 +31,9 @@ class BerandaPage extends StatefulWidget {
 class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
   late Toko _toko = widget.awal;
   late bool _buka = widget.awal.buka;
+  String _namaPemilik = '';
+  String? _fotoPemilik;
+  bool _gantiFoto = false;
   bool _ubahBuka = false;
   int _tab = 0;
   int _filter = 0; // 0 baru, 1 diproses, 2 siap/diantar, 3 selesai
@@ -59,6 +63,13 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
     });
     _muatPesanan();
     _muatMenu();
+    Api.profilSaya().then((p) {
+      if (p == null || !mounted) return;
+      setState(() {
+        _namaPemilik = (p['nama'] as String?) ?? '';
+        _fotoPemilik = p['foto_url'] as String?;
+      });
+    }).catchError((_) {});
   }
 
   @override
@@ -688,6 +699,20 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
   }
 
   // ================= TAB TOKO =================
+  Future<void> _ubahFotoPemilik() async {
+    final bytes = await pilihFotoProfil(context);
+    if (bytes == null) return;
+    setState(() => _gantiFoto = true);
+    try {
+      final url = await Api.unggahFotoProfil(bytes);
+      if (mounted) setState(() => _fotoPemilik = url);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal mengganti foto: $e')));
+    } finally {
+      if (mounted) setState(() => _gantiFoto = false);
+    }
+  }
+
   Widget _tabToko() {
     final atas = MediaQuery.paddingOf(context).top;
     return ListView(
@@ -725,6 +750,28 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+              child: Row(children: [
+                AvatarUbah(
+                    foto: _fotoPemilik, nama: _namaPemilik, ukuran: 64, memuat: _gantiFoto, onTap: _ubahFotoPemilik),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Pemilik toko', style: TextStyle(fontSize: 12, color: Warna.redup)),
+                    Text(_namaPemilik.isEmpty ? '-' : _namaPemilik,
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Warna.teks)),
+                    const SizedBox(height: 2),
+                    Text(Api.caraMasuk,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12.5, color: Warna.redup)),
+                  ]),
+                ),
+              ]),
+            ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
