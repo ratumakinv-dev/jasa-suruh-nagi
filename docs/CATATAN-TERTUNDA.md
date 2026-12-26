@@ -14,6 +14,16 @@ Daftar hal yang sengaja ditunda. Centang jika sudah selesai.
 Akibat selama belum dipasang: menu **Lupa password** tidak mengirim email ke pengguna umum
 (SMTP bawaan Supabase hanya mengirim ke anggota tim, maks. 2 email/jam).
 
+## Sewa Motor & Sewa Mobil — RENCANA (belum dikerjakan)
+
+Menu "Sewa Kendaraan" sudah tampil di beranda Pelanggan sebagai **Segera hadir** (belum memanggil server).
+Rencana pengembangan:
+- Mitra bisa mendaftar sebagai penyedia **sewa motor** / **sewa mobil** (terpisah dari antar-jemput):
+  data unit, foto, STNK, harga harian/mingguan, lepas kunci / dengan sopir, jaminan.
+- Pelanggan memilih unit, tanggal mulai–selesai, lalu mengajukan sewa; mitra menyetujui.
+- Verifikasi admin untuk unit sewa, riwayat & rating sewa.
+- Perlu tabel baru (mis. `unit_sewa`, `pesanan_sewa`) — dibuat saat fitur ini mulai dikerjakan.
+
 ## Lainnya
 - [ ] Lengkapi kolom [..] di dokumen Syarat & Ketentuan dan Kebijakan Privasi, minta ahli hukum meninjau, lalu terbitkan di halaman web publik.
 - [x] Fitur hapus akun dari aplikasi + halaman web https://jasa-suruh-nagi.vercel.app/hapus-akun (wajib Google Play).

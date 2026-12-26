@@ -104,6 +104,63 @@ class TombolGoogle extends StatelessWidget {
   }
 }
 
+/// Baris ringkas "Google  |  Apple" di bawah tombol Masuk.
+class BarisMasukSosial extends StatelessWidget {
+  final VoidCallback? onGoogle;
+  final bool memuatGoogle;
+  const BarisMasukSosial({super.key, this.onGoogle, this.memuatGoogle = false});
+
+  static void _infoApple(BuildContext context) => showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          icon: const Icon(Icons.apple, size: 40),
+          title: const Text('Masih dalam pengembangan'),
+          content: const Text(
+            'Masuk dengan akun Apple (iPhone) sedang disiapkan bersama aplikasi JSN versi iPhone.\n\n'
+            'Untuk sekarang, silakan masuk dengan nomor HP, email, atau Google.',
+          ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Mengerti'))],
+        ),
+      );
+
+  Widget _tombol({required Widget ikon, required String label, VoidCallback? onTap, bool memuat = false}) =>
+      Expanded(
+        child: TextButton(
+          onPressed: memuat ? null : onTap,
+          style: TextButton.styleFrom(
+            foregroundColor: Warna.teks,
+            minimumSize: const Size.fromHeight(46),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          child: memuat
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : Row(mainAxisSize: MainAxisSize.min, children: [
+                  ikon,
+                  const SizedBox(width: 8),
+                  Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                ]),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(children: [
+      _tombol(
+        ikon: const Text('G',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF4285F4))),
+        label: 'Google',
+        onTap: onGoogle,
+        memuat: memuatGoogle,
+      ),
+      _tombol(
+        ikon: const Icon(Icons.apple, size: 22, color: Colors.black),
+        label: 'Apple',
+        onTap: () => _infoApple(context),
+      ),
+    ]);
+  }
+}
+
 /// Tombol "Lanjut dengan Apple" (hitam). Untuk sementara hanya memberi tahu
 /// bahwa masuk dengan akun Apple masih dalam pengembangan.
 class TombolApple extends StatelessWidget {

@@ -21,6 +21,7 @@ const _tampilan = {
   'ojek': (Symbols.two_wheeler_rounded, 'Motor', Color(0xFF1E74D6), Color(0xFFE8F1FC)),
   'mobil': (Symbols.directions_car_rounded, 'Mobil', Color(0xFF0B2545), Color(0xFFE3E8F0)),
   'pickup': (Symbols.local_shipping_rounded, 'Pick-up', Color(0xFF8A5A00), Color(0xFFFFF1D6)),
+  'sewa': (Symbols.car_rental_rounded, 'Sewa Kendaraan', Color(0xFF0E7C86), Color(0xFFE0F4F5)),
   'antar': (Symbols.package_2_rounded, 'Antar Barang', Color(0xFFE09A00), Color(0xFFFFF4D1)),
   'beli': (Symbols.shopping_basket_rounded, 'Titip Beli', Color(0xFF1F9D61), Color(0xFFE3F6EC)),
   'suruh': (Symbols.handshake_rounded, 'Suruh Bebas', Color(0xFF7B4FD6), Color(0xFFEFE8FC)),
@@ -32,6 +33,7 @@ const _gradasiLayanan = {
   'ojek': [Color(0xFF5AB0FF), Color(0xFF1E5FD6)],
   'mobil': [Color(0xFF4A6FA5), Color(0xFF0B2545)],
   'pickup': [Color(0xFFFFB347), Color(0xFFB86E00)],
+  'sewa': [Color(0xFF3CC8C8), Color(0xFF0E7C86)],
   'antar': [Color(0xFFFFCF4D), Color(0xFFF08C00)],
   'beli': [Color(0xFF3EDC9A), Color(0xFF0F9A5E)],
   'suruh': [Color(0xFFB596FF), Color(0xFF6A3BD9)],
@@ -206,7 +208,59 @@ class _BerandaTabState extends State<BerandaTab> {
   }
 
   /// Menu beranda: "Mobil" membuka pilihan Mobil (penumpang) / Pick-up (barang).
-  List<Layanan> get _menu => [for (final l in _layanan) if (l.kode != 'pickup' || _cari('mobil') == null) l];
+  /// "Sewa Kendaraan" belum ada di database — menu sementara (segera hadir).
+  List<Layanan> get _menu => [
+        for (final l in _layanan) if (l.kode != 'pickup' || _cari('mobil') == null) l,
+        if (_layanan.isNotEmpty) Layanan('sewa', 'Sewa Kendaraan'),
+      ];
+
+  void _infoSewa() => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (c) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Sewa Kendaraan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              const Text('Segera hadir — sewa langsung dari mitra JSN di sekitar Anda.',
+                  style: TextStyle(color: Warna.redup)),
+              const SizedBox(height: 14),
+              for (final (ikon, judul, sub) in const [
+                (Symbols.moped_rounded, 'Sewa Motor', 'Harian / mingguan, dengan atau tanpa helm'),
+                (Symbols.directions_car_rounded, 'Sewa Mobil', 'Lepas kunci atau dengan sopir'),
+              ])
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: Warna.garis)),
+                  child: Row(children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(color: const Color(0xFFE0F4F5), borderRadius: BorderRadius.circular(14)),
+                      child: Icon(ikon, color: const Color(0xFF0E7C86), fill: 1),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(judul, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                        Text(sub, style: const TextStyle(color: Warna.redup, fontSize: 12.5)),
+                      ]),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(color: Warna.kuningMuda, borderRadius: BorderRadius.circular(99)),
+                      child: const Text('Segera', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF8A6500))),
+                    ),
+                  ]),
+                ),
+              const SizedBox(height: 4),
+              FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Mengerti')),
+            ]),
+          ),
+        ),
+      );
 
   Future<void> _pilihMobil(Layanan mobil) async {
     final pickup = _cari('pickup');
@@ -402,15 +456,23 @@ class _BerandaTabState extends State<BerandaTab> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: GridView.count(
-        crossAxisCount: _menu.length > 4 ? 3 : (_menu.isEmpty ? 1 : _menu.length),
+        crossAxisCount: _menu.length > 6 ? 4 : (_menu.length > 4 ? 3 : (_menu.isEmpty ? 1 : _menu.length)),
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        childAspectRatio: _menu.length > 4 ? 1.15 : .9,
+        childAspectRatio: _menu.length > 6 ? .8 : (_menu.length > 4 ? 1.15 : .9),
         children: [
           for (final l in _menu)
             InkWell(
                 borderRadius: BorderRadius.circular(18),
-                onTap: () => l.kode == 'mobil' ? _pilihMobil(l) : _pesan(l),
+                onTap: () {
+                  if (l.kode == 'mobil') {
+                    _pilihMobil(l);
+                  } else if (l.kode == 'sewa') {
+                    _infoSewa();
+                  } else {
+                    _pesan(l);
+                  }
+                },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Column(

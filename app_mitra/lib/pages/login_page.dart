@@ -139,19 +139,17 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                           onPressed: _prosesGoogle ? null : _masukEmail,
                         ),
                       ),
-                      const SizedBox(height: 22),
-                      Muncul(tunda: tunda(), child: const PemisahTeks('atau lanjut dengan')),
                       const SizedBox(height: 18),
+                      Muncul(tunda: tunda(), child: const PemisahTeks('atau lanjut dengan')),
+                      const SizedBox(height: 6),
                       Muncul(
                         tunda: tunda(),
-                        child: TombolGoogle(
-                          memuat: _prosesGoogle,
-                          onPressed: _prosesEmail ? null : _masukGoogle,
+                        child: BarisMasukSosial(
+                          memuatGoogle: _prosesGoogle,
+                          onGoogle: _prosesEmail ? null : _masukGoogle,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Muncul(tunda: tunda(), child: const TombolApple()),
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 10),
                       Muncul(
                         tunda: tunda(),
                         child: Row(
