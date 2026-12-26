@@ -390,7 +390,7 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
               final lay = (_order?['layanan'] as String?) ?? '';
               return MarkerLayer(markers: [
                 if (p != null)
-                  pakaiMobil(lay) ? markerMobil(p, pickup: lay == 'pickup', utama: true) : markerMotor(p, keKiri: kiri),
+                  pakaiMobil(lay) ? markerMobil(p, pickup: lay != 'mobil', utama: true) : markerMotor(p, keKiri: kiri),
               ]);
             },
           ),

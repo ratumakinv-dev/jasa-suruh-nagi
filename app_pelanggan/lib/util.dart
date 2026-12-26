@@ -21,7 +21,8 @@ const labelStatus = {
 const namaLayanan = {
   'ojek': 'Motor',
   'mobil': 'Mobil',
-  'pickup': 'Pick-up',
+  'pickup': 'Mobil Pickup',
+  'truk': 'Truk',
   'antar': 'Antar Barang',
   'beli': 'Titip Beli',
   'suruh': 'Suruh Bebas',

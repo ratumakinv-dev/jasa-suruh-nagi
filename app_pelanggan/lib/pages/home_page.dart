@@ -20,12 +20,16 @@ const _tampilan = {
   'makan': (Symbols.restaurant_rounded, 'Makanan', Color(0xFFD64545), Color(0xFFFBE7E7)),
   'ojek': (Symbols.two_wheeler_rounded, 'Motor', Color(0xFF1E74D6), Color(0xFFE8F1FC)),
   'mobil': (Symbols.directions_car_rounded, 'Mobil', Color(0xFF0B2545), Color(0xFFE3E8F0)),
-  'pickup': (Symbols.local_shipping_rounded, 'Pick-up', Color(0xFF8A5A00), Color(0xFFFFF1D6)),
+  'pickup': (Symbols.local_shipping_rounded, 'Mobil Pickup', Color(0xFF8A5A00), Color(0xFFFFF1D6)),
+  'truk': (Symbols.local_shipping_rounded, 'Truk', Color(0xFF4B3FD1), Color(0xFFE9E7FC)),
   'sewa': (Symbols.car_rental_rounded, 'Sewa Kendaraan', Color(0xFF0E7C86), Color(0xFFE0F4F5)),
   'antar': (Symbols.package_2_rounded, 'Antar Barang', Color(0xFFE09A00), Color(0xFFFFF4D1)),
   'beli': (Symbols.shopping_basket_rounded, 'Titip Beli', Color(0xFF1F9D61), Color(0xFFE3F6EC)),
   'suruh': (Symbols.handshake_rounded, 'Suruh Bebas', Color(0xFF7B4FD6), Color(0xFFEFE8FC)),
 };
+
+/// Layanan yang punya gambar ikon sendiri di assets/layanan/<kode>.png.
+const _gambarLayanan = {'makan', 'ojek', 'mobil', 'pickup', 'truk', 'antar', 'beli', 'suruh'};
 
 /// Gradasi kotak ikon tiap layanan (terang → gelap).
 const _gradasiLayanan = {
@@ -33,6 +37,7 @@ const _gradasiLayanan = {
   'ojek': [Color(0xFF5AB0FF), Color(0xFF1E5FD6)],
   'mobil': [Color(0xFF4A6FA5), Color(0xFF0B2545)],
   'pickup': [Color(0xFFFFB347), Color(0xFFB86E00)],
+  'truk': [Color(0xFF6C63FF), Color(0xFF3B33C9)],
   'sewa': [Color(0xFF3CC8C8), Color(0xFF0E7C86)],
   'antar': [Color(0xFFFFCF4D), Color(0xFFF08C00)],
   'beli': [Color(0xFF3EDC9A), Color(0xFF0F9A5E)],
@@ -49,6 +54,17 @@ class IkonLayanan extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = _gradasiLayanan[kode] ?? const [Warna.lautTerang, Warna.laut];
     final ikon = _tampilan[kode]?.$1 ?? Symbols.home_repair_service_rounded;
+    if (_gambarLayanan.contains(kode)) {
+      return Container(
+        width: ukuran,
+        height: ukuran,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(ukuran * 0.24),
+          boxShadow: [BoxShadow(color: g.last.withValues(alpha: 0.30), blurRadius: 14, offset: const Offset(0, 6))],
+        ),
+        child: Image.asset('assets/layanan/$kode.png', width: ukuran, height: ukuran, filterQuality: FilterQuality.medium),
+      );
+    }
     return Container(
       width: ukuran,
       height: ukuran,
@@ -187,7 +203,7 @@ class _BerandaTabState extends State<BerandaTab> {
       ]);
       if (!mounted) return;
       setState(() {
-        const urutan = ['makan', 'ojek', 'mobil', 'pickup', 'antar', 'beli', 'suruh'];
+        const urutan = ['makan', 'ojek', 'mobil', 'pickup', 'truk', 'antar', 'beli', 'suruh'];
         int posisi(String k) => urutan.contains(k) ? urutan.indexOf(k) : 99;
         _layanan = (hasil[0] as List<Layanan>)..sort((a, b) => posisi(a.kode).compareTo(posisi(b.kode)));
         _terakhir = (hasil[1] as List<Map<String, dynamic>>)
@@ -209,10 +225,7 @@ class _BerandaTabState extends State<BerandaTab> {
 
   /// Menu beranda: "Mobil" membuka pilihan Mobil (penumpang) / Pick-up (barang).
   /// "Sewa Kendaraan" belum ada di database — menu sementara (segera hadir).
-  List<Layanan> get _menu => [
-        for (final l in _layanan) if (l.kode != 'pickup' || _cari('mobil') == null) l,
-        if (_layanan.isNotEmpty) Layanan('sewa', 'Sewa Kendaraan'),
-      ];
+  List<Layanan> get _menu => _layanan;
 
   void _infoSewa() => showModalBottomSheet<void>(
         context: context,
@@ -262,55 +275,6 @@ class _BerandaTabState extends State<BerandaTab> {
         ),
       );
 
-  Future<void> _pilihMobil(Layanan mobil) async {
-    final pickup = _cari('pickup');
-    if (pickup == null) return _pesan(mobil);
-    final l = await showModalBottomSheet<Layanan>(
-      context: context,
-      showDragHandle: true,
-      builder: (c) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Pilih kendaraan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            for (final (lay, sub) in [(mobil, 'Antar penumpang & belanjaan'), (pickup, 'Angkut barang besar & pindahan')])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Material(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: () => Navigator.pop(c, lay),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: Warna.garis),
-                      ),
-                      child: Row(children: [
-                        IkonLayanan(lay.kode, ukuran: 52),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(lay.nama, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                            Text(sub, style: const TextStyle(color: Warna.redup)),
-                          ]),
-                        ),
-                        const Icon(Symbols.chevron_right_rounded, color: Warna.redup),
-                      ]),
-                    ),
-                  ),
-                ),
-              ),
-          ]),
-        ),
-      ),
-    );
-    if (l != null) _pesan(l);
-  }
-
   void _pesan(Layanan l) => Navigator.of(context)
       .push(MaterialPageRoute(builder: (_) => l.kode == 'makan' ? const MakananPage() : PesanPage(layanan: l)))
       .then((_) => muat());
@@ -342,6 +306,7 @@ class _BerandaTabState extends State<BerandaTab> {
             ),
           const JudulBagian('Layanan'),
           _memuat ? const _Kerangka(tinggi: 96) : Muncul(tunda: const Duration(milliseconds: 80), child: _layananBaris()),
+          if (!_memuat) _kartuSewa(),
           if (_terakhir.isNotEmpty) ...[
             JudulBagian('Pesan lagi', aksi: 'Lihat semua', onAksi: widget.keRiwayat),
             Muncul(tunda: const Duration(milliseconds: 140), child: _pesanLagi()),
@@ -452,6 +417,36 @@ class _BerandaTabState extends State<BerandaTab> {
     );
   }
 
+  /// Sewa Motor / Sewa Mobil — segera hadir.
+  Widget _kartuSewa() => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+        child: Material(
+          color: const Color(0xFFE0F4F5),
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: _infoSewa,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(children: [
+                const Icon(Symbols.car_rental_rounded, color: Color(0xFF0E7C86), fill: 1),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text('Sewa Motor & Mobil',
+                      style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF0B4F55))),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
+                  child: const Text('Segera hadir',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF0E7C86))),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+
   Widget _layananBaris() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -459,20 +454,12 @@ class _BerandaTabState extends State<BerandaTab> {
         crossAxisCount: _menu.length > 6 ? 4 : (_menu.length > 4 ? 3 : (_menu.isEmpty ? 1 : _menu.length)),
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        childAspectRatio: _menu.length > 6 ? .8 : (_menu.length > 4 ? 1.15 : .9),
+        childAspectRatio: _menu.length > 6 ? .78 : (_menu.length > 4 ? 1.15 : .9),
         children: [
           for (final l in _menu)
             InkWell(
                 borderRadius: BorderRadius.circular(18),
-                onTap: () {
-                  if (l.kode == 'mobil') {
-                    _pilihMobil(l);
-                  } else if (l.kode == 'sewa') {
-                    _infoSewa();
-                  } else {
-                    _pesan(l);
-                  }
-                },
+                onTap: () => _pesan(l),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Column(

@@ -285,7 +285,7 @@ class _PesanPageState extends State<PesanPage> {
               ),
             MarkerLayer(markers: [
               for (final m in _motor)
-                pakaiMobil(widget.layanan.kode) ? markerMobil(m, pickup: widget.layanan.kode == 'pickup') : markerMotor(m, utama: false),
+                pakaiMobil(widget.layanan.kode) ? markerMobil(m, pickup: widget.layanan.kode != 'mobil') : markerMotor(m, utama: false),
             ]),
             if (_jemput != null && _langkah == 1) MarkerLayer(markers: [markerJemput(_jemput!)]),
             atribusiPeta,

@@ -333,7 +333,7 @@ class _CatRadar extends CustomPainter {
 Marker markerRadar(LatLng p) => Marker(point: p, width: 280, height: 280, child: const Radar());
 
 /// Layanan yang memakai mobil / pick-up (marker kendaraan berbeda dari motor).
-bool pakaiMobil(String layanan) => layanan == 'mobil' || layanan == 'pickup';
+bool pakaiMobil(String layanan) => layanan == 'mobil' || layanan == 'pickup' || layanan == 'truk';
 
 /// Marker mobil / pick-up: lingkaran putih berbayang dengan ikon kendaraan.
 Marker markerMobil(LatLng p, {bool pickup = false, bool utama = false}) {

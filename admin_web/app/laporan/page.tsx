@@ -28,7 +28,8 @@ const RENTANG = [
 const WARNA_LAYANAN: Record<string, string> = {
   ojek: "#1E74D6",
   mobil: "#0B2545",
-  pickup: "#B86E00",
+  pickup: "#0F8F86",
+  truk: "#3B33C9",
   antar: "#F08C00",
   beli: "#0F9A5E",
   suruh: "#6A3BD9",
