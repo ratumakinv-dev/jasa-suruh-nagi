@@ -24,6 +24,8 @@ import 'riwayat_page.dart';
 
 const _gradasiLayanan = {
   'ojek': [Color(0xFF5AB0FF), Color(0xFF1E5FD6)],
+  'mobil': [Color(0xFF4A6FA5), Color(0xFF0B2545)],
+  'pickup': [Color(0xFFFFB347), Color(0xFFB86E00)],
   'antar': [Color(0xFFFFCF4D), Color(0xFFF08C00)],
   'beli': [Color(0xFF3EDC9A), Color(0xFF0F9A5E)],
   'suruh': [Color(0xFFB58CFF), Color(0xFF6A3BD9)],
@@ -31,6 +33,8 @@ const _gradasiLayanan = {
 };
 const _ikonLayanan = {
   'ojek': Symbols.two_wheeler_rounded,
+  'mobil': Symbols.directions_car_rounded,
+  'pickup': Symbols.local_shipping_rounded,
   'antar': Symbols.package_2_rounded,
   'beli': Symbols.shopping_basket_rounded,
   'suruh': Symbols.handshake_rounded,

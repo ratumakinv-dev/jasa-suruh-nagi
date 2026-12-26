@@ -265,10 +265,12 @@ class Api {
 
   // ---------- Tahap 2: mitra ----------
   /// Posisi perkiraan mitra aktif di sekitar titik (tanpa identitas).
-  static Future<List<LatLng>> mitraSekitar(LatLng p) async {
+  /// Mitra aktif di sekitar titik; [layanan] menyaring jenis kendaraan yang cocok.
+  static Future<List<LatLng>> mitraSekitar(LatLng p, {String? layanan}) async {
     final rows = await supabase.rpc('mitra_sekitar', params: {
       'p_lat': p.latitude,
       'p_lng': p.longitude,
+      if (layanan != null) 'p_layanan': layanan,
     }) as List;
     return [
       for (final r in rows)

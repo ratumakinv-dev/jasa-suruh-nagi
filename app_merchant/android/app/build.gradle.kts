@@ -9,7 +9,7 @@ plugins {
 
 android {
     namespace = "id.jasasuruhnagi.app_merchant"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // minimal 37: flutter_local_notifications & androidx.core 1.19
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

@@ -387,7 +387,11 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
             builder: (_, _) {
               final p = _posisiTampil;
               final kiri = _posDari != null && _posKe != null && _posKe!.longitude < _posDari!.longitude;
-              return MarkerLayer(markers: [if (p != null) markerMotor(p, keKiri: kiri)]);
+              final lay = (_order?['layanan'] as String?) ?? '';
+              return MarkerLayer(markers: [
+                if (p != null)
+                  pakaiMobil(lay) ? markerMobil(p, pickup: lay == 'pickup', utama: true) : markerMotor(p, keKiri: kiri),
+              ]);
             },
           ),
         atribusiPeta,
@@ -494,7 +498,7 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
       'diterima' => _makan ? 'Mitra menuju toko' : 'Mitra menuju lokasi Anda',
       'dijemput' => _makan
           ? 'Makanan sudah diambil mitra'
-          : (o['layanan'] == 'ojek' ? 'Mitra sudah tiba — silakan naik' : 'Mitra sudah di lokasi'),
+          : (o['layanan'] == 'ojek' || o['layanan'] == 'mobil' ? 'Mitra sudah tiba — silakan naik' : 'Mitra sudah di lokasi'),
       _ => 'Dalam perjalanan ke tujuan',
     };
     final sub = r == null

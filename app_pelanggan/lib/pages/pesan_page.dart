@@ -99,7 +99,7 @@ class _PesanPageState extends State<PesanPage> {
 
   Future<void> _cariMotor() async {
     try {
-      final m = await Api.mitraSekitar(_tengah.value);
+      final m = await Api.mitraSekitar(_tengah.value, layanan: widget.layanan.kode);
       if (mounted) setState(() => _motor = m);
     } catch (_) {}
   }
@@ -283,7 +283,10 @@ class _PesanPageState extends State<PesanPage> {
                   garisRute([_jemput!, t], warna: Warna.navy.withValues(alpha: .55), putus: true, tebal: 4),
                 ]),
               ),
-            MarkerLayer(markers: [for (final m in _motor) markerMotor(m, utama: false)]),
+            MarkerLayer(markers: [
+              for (final m in _motor)
+                pakaiMobil(widget.layanan.kode) ? markerMobil(m, pickup: widget.layanan.kode == 'pickup') : markerMotor(m, utama: false),
+            ]),
             if (_jemput != null && _langkah == 1) MarkerLayer(markers: [markerJemput(_jemput!)]),
             atribusiPeta,
           ],

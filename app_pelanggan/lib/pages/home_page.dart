@@ -18,7 +18,9 @@ import 'status_page.dart';
 /// Tampilan tiap layanan. Kode harus sama dengan tabel `layanan`.
 const _tampilan = {
   'makan': (Symbols.restaurant_rounded, 'Makanan', Color(0xFFD64545), Color(0xFFFBE7E7)),
-  'ojek': (Symbols.two_wheeler_rounded, 'Ojek', Color(0xFF1E74D6), Color(0xFFE8F1FC)),
+  'ojek': (Symbols.two_wheeler_rounded, 'Motor', Color(0xFF1E74D6), Color(0xFFE8F1FC)),
+  'mobil': (Symbols.directions_car_rounded, 'Mobil', Color(0xFF0B2545), Color(0xFFE3E8F0)),
+  'pickup': (Symbols.local_shipping_rounded, 'Pick-up', Color(0xFF8A5A00), Color(0xFFFFF1D6)),
   'antar': (Symbols.package_2_rounded, 'Antar Barang', Color(0xFFE09A00), Color(0xFFFFF4D1)),
   'beli': (Symbols.shopping_basket_rounded, 'Titip Beli', Color(0xFF1F9D61), Color(0xFFE3F6EC)),
   'suruh': (Symbols.handshake_rounded, 'Suruh Bebas', Color(0xFF7B4FD6), Color(0xFFEFE8FC)),
@@ -28,6 +30,8 @@ const _tampilan = {
 const _gradasiLayanan = {
   'makan': [Color(0xFFFF7A6B), Color(0xFFD64545)],
   'ojek': [Color(0xFF5AB0FF), Color(0xFF1E5FD6)],
+  'mobil': [Color(0xFF4A6FA5), Color(0xFF0B2545)],
+  'pickup': [Color(0xFFFFB347), Color(0xFFB86E00)],
   'antar': [Color(0xFFFFCF4D), Color(0xFFF08C00)],
   'beli': [Color(0xFF3EDC9A), Color(0xFF0F9A5E)],
   'suruh': [Color(0xFFB596FF), Color(0xFF6A3BD9)],
@@ -181,7 +185,7 @@ class _BerandaTabState extends State<BerandaTab> {
       ]);
       if (!mounted) return;
       setState(() {
-        const urutan = ['makan', 'ojek', 'antar', 'beli', 'suruh'];
+        const urutan = ['makan', 'ojek', 'mobil', 'pickup', 'antar', 'beli', 'suruh'];
         int posisi(String k) => urutan.contains(k) ? urutan.indexOf(k) : 99;
         _layanan = (hasil[0] as List<Layanan>)..sort((a, b) => posisi(a.kode).compareTo(posisi(b.kode)));
         _terakhir = (hasil[1] as List<Map<String, dynamic>>)
@@ -199,6 +203,58 @@ class _BerandaTabState extends State<BerandaTab> {
         _galat = '$e';
       });
     }
+  }
+
+  /// Menu beranda: "Mobil" membuka pilihan Mobil (penumpang) / Pick-up (barang).
+  List<Layanan> get _menu => [for (final l in _layanan) if (l.kode != 'pickup' || _cari('mobil') == null) l];
+
+  Future<void> _pilihMobil(Layanan mobil) async {
+    final pickup = _cari('pickup');
+    if (pickup == null) return _pesan(mobil);
+    final l = await showModalBottomSheet<Layanan>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Pilih kendaraan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            for (final (lay, sub) in [(mobil, 'Antar penumpang & belanjaan'), (pickup, 'Angkut barang besar & pindahan')])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () => Navigator.pop(c, lay),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: Warna.garis),
+                      ),
+                      child: Row(children: [
+                        IkonLayanan(lay.kode, ukuran: 52),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(lay.nama, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                            Text(sub, style: const TextStyle(color: Warna.redup)),
+                          ]),
+                        ),
+                        const Icon(Symbols.chevron_right_rounded, color: Warna.redup),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (l != null) _pesan(l);
   }
 
   void _pesan(Layanan l) => Navigator.of(context)
@@ -345,18 +401,21 @@ class _BerandaTabState extends State<BerandaTab> {
   Widget _layananBaris() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(
+      child: GridView.count(
+        crossAxisCount: _menu.length > 4 ? 3 : (_menu.isEmpty ? 1 : _menu.length),
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        childAspectRatio: _menu.length > 4 ? 1.15 : .9,
         children: [
-          for (final l in _layanan)
-            Expanded(
-              child: InkWell(
+          for (final l in _menu)
+            InkWell(
                 borderRadius: BorderRadius.circular(18),
-                onTap: () => _pesan(l),
+                onTap: () => l.kode == 'mobil' ? _pilihMobil(l) : _pesan(l),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Column(
                     children: [
-                      IkonLayanan(l.kode, ukuran: _layanan.length > 4 ? 54 : 62),
+                      IkonLayanan(l.kode, ukuran: _menu.length > 4 ? 54 : 62),
                       const SizedBox(height: 8),
                       Text(l.nama,
                           textAlign: TextAlign.center,
@@ -366,7 +425,6 @@ class _BerandaTabState extends State<BerandaTab> {
                   ),
                 ),
               ),
-            ),
         ],
       ),
     );

@@ -120,7 +120,9 @@ export const STATUS: { kode: Status; label: string }[] = [
 ];
 
 export const NAMA_LAYANAN: Record<string, string> = {
-  ojek: "Ojek",
+  ojek: "Motor",
+  mobil: "Mobil",
+  pickup: "Pick-up",
   antar: "Antar Barang",
   beli: "Titip Beli",
   suruh: "Suruh Bebas",

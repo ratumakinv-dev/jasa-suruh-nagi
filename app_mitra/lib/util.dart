@@ -19,7 +19,9 @@ const labelStatus = {
 };
 
 const namaLayanan = {
-  'ojek': 'Ojek',
+  'ojek': 'Motor',
+  'mobil': 'Mobil',
+  'pickup': 'Pick-up',
   'antar': 'Antar Barang',
   'beli': 'Titip Beli',
   'suruh': 'Suruh Bebas',

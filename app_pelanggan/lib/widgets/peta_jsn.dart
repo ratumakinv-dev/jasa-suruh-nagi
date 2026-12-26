@@ -331,3 +331,30 @@ class _CatRadar extends CustomPainter {
 }
 
 Marker markerRadar(LatLng p) => Marker(point: p, width: 280, height: 280, child: const Radar());
+
+/// Layanan yang memakai mobil / pick-up (marker kendaraan berbeda dari motor).
+bool pakaiMobil(String layanan) => layanan == 'mobil' || layanan == 'pickup';
+
+/// Marker mobil / pick-up: lingkaran putih berbayang dengan ikon kendaraan.
+Marker markerMobil(LatLng p, {bool pickup = false, bool utama = false}) {
+  final u = utama ? 52.0 : 38.0;
+  return Marker(
+    point: p,
+    width: u + 8,
+    height: u + 8,
+    child: Center(
+      child: Container(
+        width: u,
+        height: u,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          border: Border.all(color: pickup ? const Color(0xFFB86E00) : Warna.navy, width: 2.5),
+          boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 8, offset: Offset(0, 3))],
+        ),
+        child: Icon(pickup ? Symbols.local_shipping_rounded : Symbols.directions_car_rounded,
+            size: u * .55, color: pickup ? const Color(0xFFB86E00) : Warna.navy, fill: 1),
+      ),
+    ),
+  );
+}
