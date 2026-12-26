@@ -64,7 +64,12 @@ class MitraApp extends StatelessWidget {
         final mq = MediaQuery.of(context);
         return MediaQuery(
           data: mq.copyWith(textScaler: mq.textScaler.clamp(minScaleFactor: .9, maxScaleFactor: 1.1)),
-          child: child!,
+          // Android 15+ menggambar aplikasi sampai ke bawah tombol navigasi HP (edge-to-edge).
+          // Sisihkan ruang di bawah untuk SEMUA halaman supaya tombol paling bawah tidak tertutup.
+          child: ColoredBox(
+            color: Colors.white,
+            child: SafeArea(top: false, left: false, right: false, child: child!),
+          ),
         );
       },
       home: const SplashPage(lanjut: AuthGateMitra(), slogan: 'Mitra — terima order di sekitar Anda.'),
