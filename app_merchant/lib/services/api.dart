@@ -283,6 +283,9 @@ class Api {
       'jam_buka': jamBuka,
       for (final e in dokumen.entries) 'foto_${e.key}': e.value,
     };
+    // Bila toko ternyata sudah tersimpan (mis. tombol Kirim ditekan lagi setelah sinyal putus),
+    // perbarui saja — jangan membuat toko kedua (akan ditolak database: satu pemilik satu toko).
+    id ??= (await supabase.from('merchant').select('id').eq('pemilik_id', uid).maybeSingle())?['id'] as String?;
     if (id == null) {
       await supabase.from('merchant').insert({...data, 'pemilik_id': uid});
     } else {

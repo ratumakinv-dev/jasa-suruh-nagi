@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -281,8 +282,10 @@ class _DaftarTokoPageState extends State<DaftarTokoPage> {
       );
       HapticFeedback.mediumImpact();
       widget.onSelesai();
+    } on PostgrestException catch (e) {
+      if (mounted) _pesan('Gagal menyimpan: ${e.message}');
     } catch (e) {
-      if (mounted) _pesan('Gagal menyimpan: $e');
+      if (mounted) _pesan('Gagal menyimpan. Periksa sinyal internet lalu coba lagi. ($e)');
     } finally {
       if (mounted) setState(() => _kirim = false);
     }
