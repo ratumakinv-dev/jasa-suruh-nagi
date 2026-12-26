@@ -300,7 +300,7 @@ class Api {
     await supabase.storage.from('merchant').uploadBinary(
           path,
           bytes,
-          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+          fileOptions: const FileOptions(contentType: 'image/jpeg'), // tanpa upsert: nama file selalu baru
         );
     return supabase.storage.from('merchant').getPublicUrl(path);
   }
@@ -311,7 +311,7 @@ class Api {
     await supabase.storage.from('dokumen-usaha').uploadBinary(
           path,
           bytes,
-          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+          fileOptions: const FileOptions(contentType: 'image/jpeg'), // tanpa upsert: nama file selalu baru
         );
     return path;
   }
