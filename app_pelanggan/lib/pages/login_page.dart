@@ -148,6 +148,8 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                           onPressed: _prosesEmail ? null : _masukGoogle,
                         ),
                       ),
+                      const SizedBox(height: 12),
+                      Muncul(tunda: tunda(), child: const TombolApple()),
                       const SizedBox(height: 22),
                       Muncul(
                         tunda: tunda(),

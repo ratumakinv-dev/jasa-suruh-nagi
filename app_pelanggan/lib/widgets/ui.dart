@@ -104,6 +104,39 @@ class TombolGoogle extends StatelessWidget {
   }
 }
 
+/// Tombol "Lanjut dengan Apple" (hitam). Untuk sementara hanya memberi tahu
+/// bahwa masuk dengan akun Apple masih dalam pengembangan.
+class TombolApple extends StatelessWidget {
+  const TombolApple({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(
+      style: FilledButton.styleFrom(backgroundColor: Colors.black, foregroundColor: Colors.white),
+      onPressed: () => showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          icon: const Icon(Icons.apple, size: 40),
+          title: const Text('Masih dalam pengembangan'),
+          content: const Text(
+            'Masuk dengan akun Apple (iPhone) sedang disiapkan bersama aplikasi JSN versi iPhone.\n\n'
+            'Untuk sekarang, silakan masuk dengan nomor HP, email, atau Google.',
+          ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Mengerti'))],
+        ),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.apple, size: 22),
+          SizedBox(width: 10),
+          Text('Lanjut dengan Apple'),
+        ],
+      ),
+    );
+  }
+}
+
 /// Garis dengan teks di tengah: ——— atau lanjut dengan ———
 class PemisahTeks extends StatelessWidget {
   final String teks;
