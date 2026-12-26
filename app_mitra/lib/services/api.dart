@@ -190,7 +190,7 @@ class Api {
     await supabase.storage.from('foto-profil').uploadBinary(
           path,
           bytes,
-          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+          fileOptions: const FileOptions(contentType: 'image/jpeg'), // nama file unik → tanpa upsert (upsert butuh izin baca)
         );
     final url = supabase.storage.from('foto-profil').getPublicUrl(path);
     await supabase.from('profiles').update({'foto_url': url}).eq('id', uid);

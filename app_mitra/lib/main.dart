@@ -59,6 +59,14 @@ class MitraApp extends StatelessWidget {
       title: 'Jasa Suruh Nagi Mitra',
       debugShowCheckedModeBanner: false,
       theme: buatTema(),
+      // Batasi pembesaran huruf dari pengaturan HP supaya tampilan tidak menumpuk / overflow.
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(textScaler: mq.textScaler.clamp(minScaleFactor: .9, maxScaleFactor: 1.1)),
+          child: child!,
+        );
+      },
       home: const SplashPage(lanjut: AuthGateMitra(), slogan: 'Mitra — terima order di sekitar Anda.'),
     );
   }

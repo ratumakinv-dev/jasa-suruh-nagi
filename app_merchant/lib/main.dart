@@ -44,6 +44,14 @@ class MerchantApp extends StatelessWidget {
       title: 'JSN Merchant',
       debugShowCheckedModeBanner: false,
       theme: buatTema(),
+      // Batasi pembesaran huruf dari pengaturan HP supaya tampilan tidak menumpuk / overflow.
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(textScaler: mq.textScaler.clamp(minScaleFactor: .9, maxScaleFactor: 1.1)),
+          child: child!,
+        );
+      },
       home: const SplashPage(lanjut: AuthGate(), slogan: 'Merchant — jualan diantar mitra JSN.'),
     );
   }

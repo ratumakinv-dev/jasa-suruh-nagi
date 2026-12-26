@@ -389,10 +389,15 @@ class _BerandaTabState extends State<BerandaTab> {
                         style: TextStyle(color: Warna.navy, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    _nama.isEmpty ? 'Mau ke mana hari ini?' : 'Halo $_nama,\nmau ke mana hari ini?',
-                    style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, height: 1.2),
+                  Flexible(
+                    child: Text(
+                      _nama.isEmpty ? 'Mau ke mana hari ini?' : 'Halo $_nama,\nmau ke mana hari ini?',
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800, height: 1.2),
+                    ),
                   ),
+                  const SizedBox(height: 8),
                   const Spacer(),
                   SizedBox(
                     height: 36,
@@ -405,7 +410,7 @@ class _BerandaTabState extends State<BerandaTab> {
                         textStyle: const TextStyle(fontFamily: 'DMSans', fontWeight: FontWeight.w800, fontSize: 13),
                       ),
                       onPressed: ojek == null ? null : () => _pesan(ojek),
-                      child: const Text('Pesan ojek →'),
+                      child: const Text('Pesan motor →'),
                     ),
                   ),
                 ],

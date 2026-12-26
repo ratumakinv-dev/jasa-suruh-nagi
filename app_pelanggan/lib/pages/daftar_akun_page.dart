@@ -74,7 +74,7 @@ class _DaftarAkunPageState extends State<DaftarAkunPage> {
           children: [
             const Muncul(
               child: Text('Buat akun',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
             ),
             const SizedBox(height: 4),
             const Muncul(

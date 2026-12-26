@@ -9,11 +9,13 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../config.dart';
 import '../services/api.dart';
+import '../services/cari_lokasi.dart';
 import '../services/rute.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets/peta_jsn.dart';
 import '../widgets/ui.dart';
+import 'cari_lokasi_page.dart';
 import 'home_page.dart' show IkonLayanan;
 import 'status_page.dart';
 
@@ -254,6 +256,7 @@ class _PesanPageState extends State<PesanPage> {
           title: _langkah < 2 ? null : Text(widget.layanan.nama),
         ),
         body: _langkah < 2 ? _petaPilih() : _formKonfirmasi(),
+        bottomNavigationBar: _langkah < 2 ? null : _tombolPesan(),
       ),
     );
   }
@@ -322,6 +325,37 @@ class _PesanPageState extends State<PesanPage> {
           right: 16,
           top: atas + 10,
           child: _IndikatorLangkah(langkah: _langkah),
+        ),
+        // Cari alamat / tempat / toko
+        Positioned(
+          left: 16,
+          right: 72,
+          top: atas + 62,
+          child: Material(
+            color: Colors.white,
+            elevation: 3,
+            shadowColor: const Color(0x33000000),
+            borderRadius: BorderRadius.circular(30),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(30),
+              onTap: _bukaCari,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                child: Row(children: [
+                  Icon(Symbols.search_rounded, color: warnaPin, size: 22),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _langkah == 0 ? 'Cari lokasi jemput…' : 'Cari tujuan, alamat, atau toko…',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Warna.redup, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
         ),
         Positioned(
           right: 16,
@@ -416,6 +450,24 @@ class _PesanPageState extends State<PesanPage> {
         ),
       ],
     );
+  }
+
+  Future<void> _bukaCari() async {
+    final jemput = _langkah == 0;
+    final h = await Navigator.of(context).push<HasilLokasi>(MaterialPageRoute(
+      builder: (_) => CariLokasiPage(
+        dekat: _tengah.value,
+        judul: jemput ? 'Cari lokasi jemput' : 'Cari tujuan',
+        warna: jemput ? Warna.laut : Warna.tenun,
+      ),
+    ));
+    if (h == null || !mounted) return;
+    _peta.move(h.titik, 17);
+    _tengah.value = h.titik;
+    final patokan = jemput ? _patokanJemput : _patokanTujuan;
+    if (patokan.text.trim().isEmpty) patokan.text = h.nama;
+    if (jemput) _cariMotor();
+    setState(() {});
   }
 
   Widget _chipMitra() {
@@ -585,16 +637,29 @@ class _PesanPageState extends State<PesanPage> {
             ),
           ],
         ),
-        const SizedBox(height: 18),
-        TombolGradasi(
-          label: 'Pesan sekarang',
-          ikon: Symbols.send_rounded,
-          memuat: _kirim,
-          onPressed: (_kirim || _hitung) ? null : _konfirmasi,
-        ),
       ],
     );
   }
+
+  /// Tombol pesan menempel di bawah, di atas tombol navigasi HP.
+  Widget _tombolPesan() => Container(
+        decoration: const BoxDecoration(
+          color: Warna.pasir,
+          boxShadow: [BoxShadow(color: Color(0x1A000000), blurRadius: 16, offset: Offset(0, -4))],
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            child: TombolGradasi(
+              label: 'Pesan sekarang',
+              ikon: Symbols.send_rounded,
+              memuat: _kirim,
+              onPressed: (_kirim || _hitung) ? null : _konfirmasi,
+            ),
+          ),
+        ),
+      );
 
   Widget _kartu({required Widget child}) => Container(
         padding: const EdgeInsets.fromLTRB(14, 14, 6, 2),

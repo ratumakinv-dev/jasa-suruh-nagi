@@ -664,7 +664,7 @@ class _CheckoutMakananPageState extends State<CheckoutMakananPage> {
       backgroundColor: Warna.pasir,
       appBar: AppBar(title: const Text('Periksa pesanan')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
         children: [
           // Toko + item
           Container(
