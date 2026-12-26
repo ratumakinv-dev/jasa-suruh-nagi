@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:flutter_map/flutter_map.dart' as fm;
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;
 import 'package:latlong2/latlong.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -31,6 +32,16 @@ class PesanPage extends StatefulWidget {
 
 class _PesanPageState extends State<PesanPage> {
   gm.GoogleMapController? _gmap;
+  // Peta gratis (OpenStreetMap) dipakai otomatis bila GOOGLE_MAPS_KEY kosong / billing belum aktif.
+  final _osm = fm.MapController();
+  Timer? _osmDiam;
+  bool get _pakaiGoogle => GooglePeta.aktif;
+
+  void _osmPindah(LatLng p, double zoom) {
+    try {
+      _osm.move(p, zoom);
+    } catch (_) {} // peta belum tampil: posisi awal tetap memakai _tengah
+  }
   double _zoom = 16;
   final _tengah = ValueNotifier<LatLng>(const LatLng(AppConfig.awalLat, AppConfig.awalLng));
   final _menggeser = ValueNotifier<bool>(false);
@@ -92,6 +103,8 @@ class _PesanPageState extends State<PesanPage> {
     _tunda?.cancel();
     _tundaAlamat?.cancel();
     _berhentiGeser?.cancel();
+    _osmDiam?.cancel();
+    _osm.dispose();
     _alamat.dispose();
     _tengah.dispose();
     _menggeser.dispose();
@@ -99,9 +112,11 @@ class _PesanPageState extends State<PesanPage> {
   }
 
   // ---- Peta: TIDAK ada panggilan API berbayar saat peta bergerak ----
-  void _petaBergerak(gm.CameraPosition c) {
-    _tengah.value = LatLng(c.target.latitude, c.target.longitude);
-    _zoom = c.zoom;
+  void _petaBergerak(gm.CameraPosition c) => _geser(LatLng(c.target.latitude, c.target.longitude), c.zoom);
+
+  void _geser(LatLng t, double zoom) {
+    _tengah.value = t;
+    _zoom = zoom;
     if (!_menggeser.value) _menggeser.value = true;
     _alamat.value = null;
   }
@@ -150,6 +165,12 @@ class _PesanPageState extends State<PesanPage> {
 
   Future<void> _pindahKe(LatLng p, {double? zoom}) async {
     _tengah.value = p;
+    if (!_pakaiGoogle) {
+      _osmPindah(p, zoom ?? _zoom);
+      _zoom = zoom ?? _zoom;
+      _petaDiam();
+      return;
+    }
     await _gmap?.animateCamera(gm.CameraUpdate.newLatLngZoom(gm.LatLng(p.latitude, p.longitude), zoom ?? _zoom));
   }
 
@@ -200,7 +221,14 @@ class _PesanPageState extends State<PesanPage> {
         _garisKe = t;
         _langkah = 1;
       });
-      if (_zoom > 15) _gmap?.animateCamera(gm.CameraUpdate.zoomTo(15));
+      if (_zoom > 15) {
+        if (_pakaiGoogle) {
+          _gmap?.animateCamera(gm.CameraUpdate.zoomTo(15));
+        } else {
+          _osmPindah(_tengah.value, 15);
+          _zoom = 15;
+        }
+      }
     } else if (_langkah == 1) {
       if (_jemput != null && jarakMeter(_jemput!, t) < 30) {
         _pesan('Tujuan terlalu dekat dengan titik jemput. Geser peta ke tujuan.');
@@ -344,6 +372,7 @@ class _PesanPageState extends State<PesanPage> {
     return Stack(
       key: const ValueKey('peta'),
       children: [
+        if (!_pakaiGoogle) _petaOsmPilih() else
         gm.GoogleMap(
           initialCameraPosition: gm.CameraPosition(
             target: gm.LatLng(_tengah.value.latitude, _tengah.value.longitude),
@@ -567,6 +596,78 @@ class _PesanPageState extends State<PesanPage> {
     return gm.LatLngBounds(southwest: gm.LatLng(s, w), northeast: gm.LatLng(n, e));
   }
 
+  // ---------- Peta gratis (OpenStreetMap) ----------
+  Widget _petaOsmPilih() {
+    final mobil = pakaiMobil(widget.layanan.kode);
+    return fm.FlutterMap(
+      mapController: _osm,
+      options: fm.MapOptions(
+        initialCenter: _tengah.value,
+        initialZoom: _zoom,
+        interactionOptions: const fm.InteractionOptions(flags: fm.InteractiveFlag.all & ~fm.InteractiveFlag.rotate),
+        onPositionChanged: (cam, gerakJari) {
+          if (!gerakJari) return;
+          _geser(cam.center, cam.zoom);
+          _osmDiam?.cancel();
+          _osmDiam = Timer(const Duration(milliseconds: 250), _petaDiam);
+        },
+      ),
+      children: [
+        lapisanPeta(),
+        if (_jemput != null && _langkah == 1 && _garisKe != null)
+          fm.PolylineLayer(polylines: [garisRute([_jemput!, _garisKe!], warna: Warna.navy, putus: true, tebal: 4)]),
+        fm.MarkerLayer(markers: [
+          for (final m in _motor)
+            fm.Marker(
+              point: m,
+              width: 44,
+              height: 44,
+              child: mobil
+                  ? Image.asset('assets/layanan/${widget.layanan.kode}.png', width: 30)
+                  : const IkonMotor(utama: false),
+            ),
+          if (_jemput != null && _langkah == 1)
+            fm.Marker(
+              point: _jemput!,
+              width: 30,
+              height: 30,
+              child: const Icon(Symbols.location_on_rounded, color: Warna.laut, size: 30, fill: 1),
+            ),
+        ]),
+        atribusiPeta,
+      ],
+    );
+  }
+
+  Widget _petaOsmRute(Rute? r) {
+    final titik = [_jemput!, _tujuan!, ...?r?.titik];
+    return fm.FlutterMap(
+      key: ValueKey('osm-rute-$_kunciRute-${r?.titik.length}'),
+      options: fm.MapOptions(
+        initialCameraFit: fm.CameraFit.coordinates(coordinates: titik, padding: const EdgeInsets.all(40)),
+        interactionOptions: const fm.InteractionOptions(flags: fm.InteractiveFlag.none),
+      ),
+      children: [
+        lapisanPeta(),
+        if (r != null) fm.PolylineLayer(polylines: [garisRute(r.titik, putus: !r.dariJalan)]),
+        fm.MarkerLayer(markers: [
+          fm.Marker(
+            point: _jemput!,
+            width: 30,
+            height: 30,
+            child: const Icon(Symbols.location_on_rounded, color: Warna.laut, size: 30, fill: 1),
+          ),
+          fm.Marker(
+            point: _tujuan!,
+            width: 30,
+            height: 30,
+            child: const Icon(Symbols.location_on_rounded, color: Warna.tenun, size: 30, fill: 1),
+          ),
+        ]),
+      ],
+    );
+  }
+
   Set<gm.Marker> _penandaPilih() {
     final mobil = pakaiMobil(widget.layanan.kode);
     final ikon = _ikonMitra ??= gm.AssetMapBitmap(
@@ -653,6 +754,7 @@ class _PesanPageState extends State<PesanPage> {
             child: Stack(
               children: [
                 // Pratinjau statis (lite mode): tidak ada panggilan API tambahan, rute dari state.
+                if (!_pakaiGoogle) _petaOsmRute(r) else
                 gm.GoogleMap(
                   key: ValueKey('rute-$_kunciRute-${r?.titik.length}'),
                   liteModeEnabled: true,

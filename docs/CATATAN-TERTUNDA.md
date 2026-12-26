@@ -30,3 +30,10 @@ Rencana pengembangan:
 - [ ] Matikan **Confirm email** (Authentication → Sign In / Providers → Email) agar akun baru langsung bisa login.
 - [ ] Beli domain (.my.id / .id) sebelum ditawarkan ke Pemda.
 - [ ] Tetapkan tarif final, rekrut mitra awal, siapkan Syarat & Ketentuan dan Kebijakan Privasi.
+
+## Google Maps — ditunda (billing belum aktif)
+- Proyek Google Cloud `jasa-suruh-nagi` butuh deposit sekali Rp500.000 sebelum billing aktif. Ditunda dulu.
+- Selama ditunda: kosongkan `GOOGLE_MAPS_KEY` di `app_pelanggan/config.json`. Aplikasi otomatis memakai peta gratis:
+  OpenStreetMap (peta), OSRM (rute & tarif), Nominatim (cari lokasi). Tidak ada biaya.
+- Kunci API & kuota harian (Geocoding 300, Routes 100, Places 100) sudah disiapkan dan tetap aman walau tidak dipakai.
+- Untuk mengaktifkan nanti: bayar deposit di Billing → isi `GOOGLE_MAPS_KEY` + `MAPS_API_KEY` → `flutter run` ulang.
