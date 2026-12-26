@@ -283,11 +283,27 @@ class _TokoPageState extends State<TokoPage> {
   @override
   void initState() {
     super.initState();
-    Api.menuToko(widget.toko.id).then((m) {
+    _muatMenu();
+  }
+
+  String? _galat;
+
+  Future<void> _muatMenu() async {
+    // (di initState _memuat sudah true; setState di sana tidak diizinkan)
+    if (!_memuat || _galat != null) {
+      setState(() {
+        _memuat = true;
+        _galat = null;
+      });
+    }
+    try {
+      final m = await Api.menuToko(widget.toko.id);
       if (mounted) setState(() => _menu = m);
-    }).catchError((_) {}).whenComplete(() {
+    } catch (e) {
+      if (mounted) setState(() => _galat = '$e');
+    } finally {
       if (mounted) setState(() => _memuat = false);
-    });
+    }
   }
 
   int get _totalItem => _jumlah.values.fold(0, (a, b) => a + b);
@@ -407,6 +423,19 @@ class _TokoPageState extends State<TokoPage> {
           if (_memuat)
             const SliverToBoxAdapter(
                 child: Padding(padding: EdgeInsets.only(top: 60), child: Center(child: CircularProgressIndicator())))
+          else if (_galat != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 50, 24, 0),
+                child: Column(children: [
+                  const Icon(Symbols.wifi_off_rounded, size: 44, color: Warna.redup),
+                  const SizedBox(height: 8),
+                  const Text('Menu gagal dimuat', style: TextStyle(fontWeight: FontWeight.w800)),
+                  Text(_galat!, textAlign: TextAlign.center, style: const TextStyle(color: Warna.redup, fontSize: 12)),
+                  TextButton(onPressed: _muatMenu, child: const Text('Coba lagi')),
+                ]),
+              ),
+            )
           else if (_menu.isEmpty)
             const SliverToBoxAdapter(
               child: Padding(
@@ -536,6 +565,8 @@ class _TokoPageState extends State<TokoPage> {
                     height: 34,
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
+                        // tema memakai lebar penuh (Size.fromHeight); di dalam Row itu membuat lebar tak terhingga
+                        minimumSize: const Size(0, 34),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
                       ),

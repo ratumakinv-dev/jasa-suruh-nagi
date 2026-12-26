@@ -436,6 +436,7 @@ class _DaftarPageState extends State<DaftarPage> {
               height: 54,
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(54, 54),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                 ),
