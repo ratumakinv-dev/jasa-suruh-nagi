@@ -77,7 +77,7 @@ Future<List<HasilLokasi>> cariLokasi(String kata, LatLng dekat) async {
         final nama = ((m['name'] as String?)?.trim().isNotEmpty ?? false) ? m['name'] as String : lengkap.split(',').first;
         osm.add(HasilLokasi(nama, lengkap, LatLng(lat, lon)));
       }
-      osm.sort((a, b) => _jarak(a.titik, dekat).compareTo(_jarak(b.titik, dekat)));
+      osm.sort((a, b) => _jarak(a.titik!, dekat).compareTo(_jarak(b.titik!, dekat)));
       hasil.addAll(osm);
     }
   } catch (_) {}
