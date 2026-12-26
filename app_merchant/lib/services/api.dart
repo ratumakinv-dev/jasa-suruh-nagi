@@ -71,6 +71,8 @@ class Menu {
   final String? kategori;
   final bool tersedia;
   final int urutan;
+  /// null = stok tidak dihitung.
+  final int? stok;
 
   Menu.dari(Map<String, dynamic> r)
       : id = (r['id'] as num).toInt(),
@@ -80,7 +82,8 @@ class Menu {
         foto = r['foto'] as String?,
         kategori = r['kategori'] as String?,
         tersedia = (r['tersedia'] as bool?) ?? true,
-        urutan = (r['urutan'] as num?)?.toInt() ?? 0;
+        urutan = (r['urutan'] as num?)?.toInt() ?? 0,
+        stok = (r['stok'] as num?)?.toInt();
 }
 
 class ItemPesanan {
@@ -100,32 +103,72 @@ class Pesanan {
   final String status; // status order
   final String? statusMerchant; // baru | diproses | siap | ditolak
   final DateTime dibuat;
+  final DateTime? selesai;
   final int totalMakanan;
   final String? catatan;
   final String? alamatTujuan;
+  final String? alasanMerchant;
+  final String? kodeAmbil;
+  final int? estimasiMenit;
+  final DateTime? diprosesAt, siapAt, diambilAt;
+  final DateTime? batasJawab;
   final String pelangganNama;
+  final String? pelangganFoto;
   final String? mitraNama;
   final String? mitraHp;
   final String? mitraPlat;
+  final String? mitraMerk, mitraWarna, mitraFoto;
+  final double? mitraRating;
+  final int? mitraJumlahOrder;
+  final LatLng? mitraLokasi;
   final List<ItemPesanan> items;
+
+  static DateTime? _tgl(dynamic v) => v == null ? null : DateTime.parse(v as String).toLocal();
 
   Pesanan.dari(Map<String, dynamic> r)
       : id = r['order_id'] as String,
         status = r['status'] as String,
         statusMerchant = r['status_merchant'] as String?,
         dibuat = DateTime.parse(r['dibuat_at'] as String).toLocal(),
+        selesai = _tgl(r['selesai_at']),
         totalMakanan = (r['total_makanan'] as num?)?.toInt() ?? 0,
         catatan = r['catatan'] as String?,
         alamatTujuan = r['alamat_tujuan'] as String?,
+        alasanMerchant = r['alasan_merchant'] as String?,
+        kodeAmbil = r['kode_ambil'] as String?,
+        estimasiMenit = (r['estimasi_menit'] as num?)?.toInt(),
+        diprosesAt = _tgl(r['diproses_at']),
+        siapAt = _tgl(r['siap_at']),
+        diambilAt = _tgl(r['diambil_at']),
+        batasJawab = _tgl(r['batas_jawab']),
         pelangganNama = (r['pelanggan_nama'] as String?) ?? 'Pelanggan',
+        pelangganFoto = r['pelanggan_foto'] as String?,
         mitraNama = r['mitra_nama'] as String?,
         mitraHp = r['mitra_hp'] as String?,
         mitraPlat = r['mitra_plat'] as String?,
+        mitraMerk = r['mitra_merk'] as String?,
+        mitraWarna = r['mitra_warna'] as String?,
+        mitraFoto = r['mitra_foto'] as String?,
+        mitraRating = (r['mitra_rating'] as num?)?.toDouble(),
+        mitraJumlahOrder = (r['mitra_jumlah_order'] as num?)?.toInt(),
+        mitraLokasi = r['mitra_lat'] == null
+            ? null
+            : LatLng((r['mitra_lat'] as num).toDouble(), (r['mitra_lng'] as num).toDouble()),
         items = [for (final i in (r['items'] as List? ?? [])) ItemPesanan.dari(i as Map<String, dynamic>)];
 
   bool get aktif => status != 'selesai' && status != 'batal';
+  bool get baru => aktif && statusMerchant == 'baru';
+  /// Makanan sudah berpindah ke kurir.
+  bool get diambil => status == 'dijemput' || status == 'dalam_perjalanan' || status == 'selesai';
   int get jumlahItem => items.fold(0, (s, i) => s + i.jumlah);
+  String get kode => kodePesanan(id);
 }
+
+/// Nomor pesanan pendek untuk tampilan, mis. "JSN-F9210".
+String kodePesanan(String id) => 'JSN-${id.replaceAll('-', '').substring(0, 5).toUpperCase()}';
+
+/// Komisi aplikasi per pesanan makanan. Saat ini Rp0 (gratis selama masa uji coba).
+int komisiAplikasi(int totalMakanan) => 0;
 
 /// Akun yang daftar dengan nomor HP memakai email internal ini (tidak pernah dikirimi email).
 const domainAkunHp = 'hp.jasasuruhnagi.id';
@@ -298,6 +341,7 @@ class Api {
     String? kategori,
     String? foto,
     bool tersedia = true,
+    int? stok,
   }) async {
     final data = {
       'nama': nama,
@@ -306,6 +350,7 @@ class Api {
       'kategori': kategori,
       'foto': foto,
       'tersedia': tersedia,
+      'stok': stok,
     };
     if (id == null) {
       await supabase.from('menu').insert({...data, 'merchant_id': tokoId});
@@ -325,7 +370,21 @@ class Api {
     return [for (final r in rows) Pesanan.dari(r as Map<String, dynamic>)];
   }
 
-  static Future<void> proses(String orderId) => supabase.rpc('merchant_proses', params: {'p_order': orderId});
+  static Future<void> proses(String orderId, {int menit = 15}) =>
+      supabase.rpc('merchant_proses', params: {'p_order': orderId, 'p_menit': menit});
+  static Future<void> serahkan(String orderId) => supabase.rpc('merchant_serahkan', params: {'p_order': orderId});
+
+  /// Pesanan toko pada periode [dari, sampai).
+  static Future<List<Pesanan>> riwayat(DateTime dari, DateTime sampai) async {
+    final rows = await supabase.rpc('riwayat_merchant', params: {
+      'p_dari': dari.toUtc().toIso8601String(),
+      'p_sampai': sampai.toUtc().toIso8601String(),
+    }) as List;
+    return [for (final r in rows) Pesanan.dari(r as Map<String, dynamic>)];
+  }
+
+  static Future<void> ubahJamBuka(String tokoId, String jam) =>
+      supabase.from('merchant').update({'jam_buka': jam.trim().isEmpty ? null : jam.trim()}).eq('id', tokoId);
   static Future<void> siap(String orderId) => supabase.rpc('merchant_siap', params: {'p_order': orderId});
   static Future<void> tolak(String orderId, String alasan) =>
       supabase.rpc('merchant_tolak', params: {'p_order': orderId, 'p_alasan': alasan});

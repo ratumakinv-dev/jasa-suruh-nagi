@@ -285,6 +285,10 @@ class Api {
     return [for (final r in rows) OrderAktif.dari(r as Map<String, dynamic>)];
   }
 
+  /// Ambil makanan di toko dengan kode 4 digit dari kasir.
+  static Future<void> ambilMakanan(String orderId, String kode) =>
+      supabase.rpc('mitra_ambil_makanan', params: {'p_order': orderId, 'p_kode': kode});
+
   static Future<void> ubahStatus(String orderId, String status) =>
       supabase.rpc('ubah_status_mitra', params: {'p_order': orderId, 'p_status': status});
 

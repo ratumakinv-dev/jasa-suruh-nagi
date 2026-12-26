@@ -8,7 +8,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../services/api.dart';
 import '../theme.dart';
 import '../util.dart';
-import '../widgets/ui.dart';
+import '../widgets/jsn_ui.dart';
 
 /// Tambah / ubah satu menu.
 class MenuFormPage extends StatefulWidget {
@@ -27,6 +27,7 @@ class _MenuFormPageState extends State<MenuFormPage> {
   final _harga = TextEditingController();
   final _deskripsi = TextEditingController();
   final _kategori = TextEditingController();
+  final _stok = TextEditingController();
   String? _foto;
   Uint8List? _fotoBaru;
   bool _unggah = false;
@@ -46,6 +47,7 @@ class _MenuFormPageState extends State<MenuFormPage> {
       _kategori.text = a.kategori ?? '';
       _foto = a.foto;
       _tersedia = a.tersedia;
+      _stok.text = a.stok?.toString() ?? '';
     }
     _harga.addListener(() => setState(() {}));
   }
@@ -108,7 +110,8 @@ class _MenuFormPageState extends State<MenuFormPage> {
         deskripsi: _deskripsi.text.trim().isEmpty ? null : _deskripsi.text.trim(),
         kategori: _kategori.text.trim().isEmpty ? null : _kategori.text.trim(),
         foto: _foto,
-        tersedia: _tersedia,
+        tersedia: _tersedia && (int.tryParse(_stok.text.trim()) ?? 1) > 0,
+        stok: int.tryParse(_stok.text.trim()),
       );
       HapticFeedback.mediumImpact();
       if (mounted) Navigator.pop(context, true);
@@ -131,7 +134,7 @@ class _MenuFormPageState extends State<MenuFormPage> {
     final saran = {...widget.kategoriAda, ..._saranKategori}.toList();
     return Scaffold(
       backgroundColor: Warna.pasir,
-      appBar: AppBar(title: Text(widget.awal == null ? 'Tambah menu' : 'Ubah menu')),
+      appBar: AppBar(backgroundColor: Colors.white, title: Text(widget.awal == null ? 'Tambah Menu Baru' : 'Ubah Menu')),
       body: Form(
         key: _form,
         child: ListView(
@@ -215,8 +218,24 @@ class _MenuFormPageState extends State<MenuFormPage> {
                 subtitle: const Text('Menu yang habis tidak bisa dipesan pelanggan'),
               ),
             ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _stok,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: _dekor(Symbols.inventory_2_rounded, 'Stok, mis. 50 (kosongkan bila tidak dihitung)').copyWith(
+                suffixText: 'porsi',
+                helperText: 'Stok berkurang otomatis setiap dipesan. Saat habis, menu otomatis "Habis".',
+                helperMaxLines: 2,
+              ),
+              validator: (v) {
+                if ((v ?? '').trim().isEmpty) return null;
+                final n = int.tryParse(v!.trim());
+                return (n == null || n > 99999) ? 'Stok tidak valid' : null;
+              },
+            ),
             const SizedBox(height: 20),
-            TombolGradasi(label: 'Simpan menu', ikon: Symbols.check_rounded, memuat: _simpan, onPressed: _simpanMenu),
+            TombolBiru(label: 'SIMPAN & PUBLIKASIKAN', memuat: _simpan, onPressed: _simpanMenu),
           ],
         ),
       ),

@@ -21,6 +21,8 @@ class OrderBerjalan extends StatefulWidget {
   final bool proses;
   final int orderLain;
   final Future<void> Function(String status) onUbahStatus;
+  /// Order makanan: tandai sudah diambil dengan kode 4 digit dari toko.
+  final Future<bool> Function(String kode) onAmbilMakanan;
   final VoidCallback onLepas;
   final void Function(String url) onBuka;
   const OrderBerjalan({
@@ -28,6 +30,7 @@ class OrderBerjalan extends StatefulWidget {
     required this.order,
     required this.proses,
     required this.onUbahStatus,
+    required this.onAmbilMakanan,
     required this.onLepas,
     required this.onBuka,
     this.orderLain = 0,
@@ -432,7 +435,7 @@ class _OrderBerjalanState extends State<OrderBerjalan> {
       ),
       const SizedBox(height: 10),
       TombolUtama(
-        label: o.makan ? 'MAKANAN SUDAH DIAMBIL' : 'SAYA SUDAH SAMPAI',
+        label: o.makan ? 'AMBIL MAKANAN (KODE TOKO)' : 'SAYA SUDAH SAMPAI',
         memuat: widget.proses,
         onPressed: widget.proses ? null : _sampaiJemput,
       ),
@@ -444,12 +447,54 @@ class _OrderBerjalanState extends State<OrderBerjalan> {
   }
 
   Future<void> _sampaiJemput() async {
-    if (o.makan && o.statusMerchant != 'siap') {
-      final ya = await _tanya('Toko belum menandai makanan siap. Sudah benar-benar mengambil makanan?');
-      if (!ya) return;
+    if (o.makan) {
+      await _masukkanKode();
+      return;
     }
     HapticFeedback.mediumImpact();
     await widget.onUbahStatus('dijemput');
+  }
+
+  /// Minta kode pengambilan 4 digit yang ditunjukkan kasir toko.
+  Future<void> _masukkanKode() async {
+    final c = TextEditingController();
+    final kode = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Kode pengambilan'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(
+            o.statusMerchant == 'siap'
+                ? 'Minta kode 4 digit ke kasir ${o.merchantNama ?? 'toko'}, lalu ketik di sini.'
+                : 'Makanan belum ditandai siap oleh toko. Minta kode 4 digit ke kasir saat makanan diserahkan.',
+            style: const TextStyle(color: Warna.redup),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: c,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            maxLength: 4,
+            textAlign: TextAlign.center,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 10),
+            decoration: const InputDecoration(hintText: '••••', counterText: ''),
+            onSubmitted: (v) => Navigator.pop(d, v),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(d, c.text), child: const Text('Konfirmasi')),
+        ],
+      ),
+    );
+    if (kode == null) return;
+    if (kode.trim().length != 4) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kode harus 4 digit.')));
+      return;
+    }
+    HapticFeedback.mediumImpact();
+    await widget.onAmbilMakanan(kode.trim());
   }
 
   List<Widget> _panelDiJemput() => [

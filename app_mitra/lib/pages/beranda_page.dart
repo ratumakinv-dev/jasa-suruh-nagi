@@ -313,6 +313,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
         orderLain: _orders.length - 1,
         onBuka: _buka,
         onUbahStatus: (status) => _ubahStatus(o, status),
+        onAmbilMakanan: (kode) => _aksi(() => Api.ambilMakanan(o.id, kode), berhasil: 'Makanan diambil. Antar ke pelanggan.'),
         onLepas: () => _konfirmasi(
           'Lepas order ini? Order akan ditawarkan ke mitra lain.',
           () => _aksi(() => Api.ubahStatus(o.id, 'menunggu'), berhasil: 'Order dilepas.'),
