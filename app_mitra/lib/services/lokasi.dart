@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 import 'api.dart';
@@ -11,6 +12,8 @@ class LayananLokasi {
   static StreamSubscription<Position>? _sub;
   static Timer? _detak;
   static Position? terakhir;
+  /// Posisi terbaru untuk tampilan peta (diperbarui setiap lokasi baru).
+  static final posisi = ValueNotifier<Position?>(null);
   static DateTime _kirimTerakhir = DateTime.fromMillisecondsSinceEpoch(0);
 
   static bool get jalan => _sub != null;
@@ -48,6 +51,7 @@ class LayananLokasi {
     _sub = Geolocator.getPositionStream(locationSettings: settings).listen(
       (p) {
         terakhir = p;
+        posisi.value = p;
         _kirim(p);
       },
       onError: (_) {},
@@ -64,9 +68,22 @@ class LayananLokasi {
         locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
       );
       terakhir = p;
+      posisi.value = p;
       _kirim(p, paksa: true);
     } catch (_) {}
     return null;
+  }
+
+  /// Ambil satu posisi untuk peta (tanpa mulai mengirim lokasi).
+  static Future<void> segarkanPosisi() async {
+    try {
+      if (await mintaIzin() != null) return;
+      final p = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
+      );
+      terakhir = p;
+      posisi.value = p;
+    } catch (_) {}
   }
 
   static Future<void> berhenti() async {

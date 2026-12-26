@@ -12,6 +12,8 @@ class AppConfig {
   /// Nomor WhatsApp admin untuk cadangan pesan, format 62xxxxxxxxxx.
   static const waAdmin = String.fromEnvironment('WA_ADMIN', defaultValue: '');
 
+  static const paketAndroid = 'id.jasasuruhnagi.app_mitra';
+
   /// Titik awal peta: Larantuka.
   static const awalLat = -8.3402;
   static const awalLng = 122.9822;
