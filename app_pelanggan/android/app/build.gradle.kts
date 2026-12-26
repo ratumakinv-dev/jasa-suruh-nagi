@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -8,10 +10,8 @@ plugins {
 }
 
 // Kunci Maps SDK dibaca dari android/local.properties (MAPS_API_KEY=...) — file ini TIDAK di-commit.
-val lokalProps = java.util.Properties().apply {
-    val f = rootProject.file("local.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
-}
+val lokalProps = Properties()
+rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { lokalProps.load(it) }
 
 android {
     namespace = "id.jasasuruhnagi.app_pelanggan"
