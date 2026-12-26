@@ -66,6 +66,17 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
   bool _ikutiKamera = true;
   bool? _sudahRating;
 
+  // kecepatan mitra (km/jam) dari dua pembaruan lokasi terakhir
+  double? _kecepatan;
+  LatLng? _lokasiLalu;
+  DateTime? _lokasiLaluAt;
+
+  // ulasan di halaman selesai
+  int _bintang = 0;
+  final _pujian = <String>{};
+  final _ulasan = TextEditingController();
+  bool _kirimUlasan = false;
+
   @override
   void initState() {
     super.initState();
@@ -78,6 +89,7 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
     _langganan?.cancel();
     _detak?.cancel();
     _gerak.dispose();
+    _ulasan.dispose();
     super.dispose();
   }
 
@@ -159,6 +171,18 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
       final m = await Api.infoMitra(widget.orderId);
       if (!mounted || m == null) return;
       final baru = m.posisi;
+      final at = m.lokasiAt;
+      if (baru != null && at != null && at != _lokasiLaluAt) {
+        if (_lokasiLalu != null && _lokasiLaluAt != null) {
+          final detik = at.difference(_lokasiLaluAt!).inMilliseconds / 1000;
+          if (detik > 1) {
+            final kmj = jarakMeter(_lokasiLalu!, baru) / detik * 3.6;
+            if (kmj < 150) _kecepatan = kmj;
+          }
+        }
+        _lokasiLalu = baru;
+        _lokasiLaluAt = at;
+      }
       setState(() {
         _mitra = m;
         if (baru != null) {
@@ -234,6 +258,7 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
   void _arahkanKamera() {
     if (!_petaSiap || !_ikutiKamera) return;
     final s = _status;
+    if (s == 'selesai') return; // peta tidak tampil di halaman selesai
     final titik = <LatLng>[];
     final m = _posKe;
     if (s == 'menunggu') {
@@ -299,46 +324,131 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final o = _order;
+    final s = _status;
+    final atas = 12.0;
     return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        leading: Padding(
-          padding: const EdgeInsets.all(6),
-          child: IconButton.filled(
-            style: IconButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Warna.teks),
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Symbols.arrow_back_rounded),
-          ),
-        ),
-      ),
+      backgroundColor: Warna.pasir,
+      appBar: _appBar(),
       body: o == null
           ? const Center(child: CircularProgressIndicator())
-          : Stack(
-              children: [
-                Positioned.fill(child: _petaLacak()),
-                if (!_ikutiKamera)
-                  Positioned(
-                    right: 16,
-                    top: MediaQuery.paddingOf(context).top + 64,
-                    child: FloatingActionButton.small(
-                      heroTag: 'pusat',
-                      backgroundColor: Colors.white,
-                      onPressed: () {
-                        setState(() => _ikutiKamera = true);
-                        _arahkanKamera();
-                      },
-                      child: const Icon(Symbols.center_focus_strong_rounded, color: Warna.laut),
+          : s == 'selesai'
+              ? _halamanSelesai(o)
+              : Stack(
+                  children: [
+                    Positioned.fill(child: _petaLacak()),
+                    // chip info di atas peta
+                    if (s == 'menunggu')
+                      Positioned(
+                        top: atas,
+                        left: 0,
+                        right: 0,
+                        child: Center(
+                          child: _chipPeta(Symbols.radar_rounded,
+                              _makan && o['status_merchant'] == 'baru' ? 'Menunggu toko…' : 'Mencari mitra terdekat…'),
+                        ),
+                      ),
+                    if (_berjalan.contains(s) && _rute != null)
+                      Positioned(
+                        top: atas,
+                        left: 16,
+                        child: _chipPeta(Symbols.location_on_rounded,
+                            s == 'dalam_perjalanan' ? '${teksJarak(_rute!.jarakKm)} lagi' : teksJarak(_rute!.jarakKm),
+                            warnaIkon: s == 'dalam_perjalanan' ? Warna.tenun : Warna.laut),
+                      ),
+                    Positioned(
+                      right: 16,
+                      top: atas,
+                      child: FloatingActionButton.small(
+                        heroTag: 'pusat',
+                        backgroundColor: Colors.white,
+                        onPressed: () {
+                          setState(() => _ikutiKamera = true);
+                          _arahkanKamera();
+                        },
+                        child: Icon(_ikutiKamera ? Symbols.my_location_rounded : Symbols.center_focus_strong_rounded,
+                            color: Warna.laut),
+                      ),
                     ),
-                  ),
-                if (AppConfig.tomtomKey.isNotEmpty && (_status == 'diterima' || _status == 'dalam_perjalanan'))
-                  Positioned(left: 16, top: MediaQuery.paddingOf(context).top + 64, child: const _LegendaLaluLintas()),
-                Align(alignment: Alignment.bottomCenter, child: _panel(o)),
-              ],
-            ),
+                    if (AppConfig.tomtomKey.isNotEmpty && (s == 'diterima' || s == 'dalam_perjalanan'))
+                      Positioned(left: 16, top: atas + 48, child: const _LegendaLaluLintas()),
+                    Align(alignment: Alignment.bottomCenter, child: _panel(o)),
+                  ],
+                ),
     );
   }
+
+  /// Judul atas berwarna biru seperti aplikasi transportasi pada umumnya.
+  PreferredSizeWidget _appBar() {
+    final s = _status;
+    final o = _order;
+    final r = _rute;
+    final id = '#JSN-${widget.orderId.substring(0, 6).toUpperCase()}';
+    final judul = switch (s) {
+      'menunggu' => _makan
+          ? (o?['status_merchant'] == 'baru' ? 'Menunggu Toko' : 'Mencari Mitra')
+          : 'Mencari Driver',
+      'diterima' => _makan ? 'Mitra Menuju Toko' : 'Mitra Menuju Lokasi',
+      'dijemput' => _makan ? 'Makanan Diambil' : 'Mitra Sudah Tiba',
+      'dalam_perjalanan' => _makan ? 'Makanan Diantar' : 'Dalam Perjalanan',
+      'selesai' => 'Selesai',
+      'batal' => 'Dibatalkan',
+      _ => 'Pesanan',
+    };
+    final tiba = r != null && (s == 'diterima' || s == 'dalam_perjalanan') ? 'Tiba dalam ${teksMenit(r.menit)}' : null;
+    return AppBar(
+      foregroundColor: Colors.white,
+      backgroundColor: Warna.navy,
+      surfaceTintColor: Colors.transparent,
+      flexibleSpace: const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [Color(0xFF0B3C8C), Color(0xFF1E5FD6)]),
+        ),
+      ),
+      leading: s == 'selesai'
+          ? const Padding(
+              padding: EdgeInsets.all(14),
+              child: CircleAvatar(
+                backgroundColor: Color(0xFF2BC47D),
+                child: Icon(Symbols.check_rounded, color: Colors.white, size: 18, weight: 700),
+              ),
+            )
+          : IconButton(
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Symbols.arrow_back_rounded),
+            ),
+      titleSpacing: 0,
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(judul, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
+          if (tiba != null)
+            Container(
+              margin: const EdgeInsets.only(top: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(color: Warna.kuning, borderRadius: BorderRadius.circular(6)),
+              child: Text(tiba,
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Warna.navy)),
+            )
+          else if (s != 'selesai')
+            Text('ID: $id', style: const TextStyle(fontSize: 12, color: Colors.white70)),
+        ],
+      ),
+    );
+  }
+
+  Widget _chipPeta(IconData ikon, String teks, {Color warnaIkon = Warna.laut}) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 10, offset: Offset(0, 3))],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(ikon, size: 18, color: warnaIkon, fill: 1),
+          const SizedBox(width: 6),
+          Text(teks, style: const TextStyle(fontWeight: FontWeight.w700, color: Warna.teks)),
+        ]),
+      );
 
   Widget _petaLacak() {
     final s = _status;
@@ -438,105 +548,143 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
   }
 
   // ----- menunggu -----
+  String get _namaKendaraan => switch (_order?['layanan']) {
+        'ojek' => 'motor',
+        'mobil' => 'mobil',
+        'pickup' => 'mobil pickup',
+        'truk' => 'truk',
+        _ => 'mitra',
+      };
+
   List<Widget> _isiMenunggu(Map<String, dynamic> o) {
     final detik = DateTime.now().difference(_mulaiCari).inSeconds;
+    final judul = !_makan
+        ? 'Sedang mencari $_namaKendaraan terdekat untuk Anda'
+        : switch (o['status_merchant']) {
+            'baru' => 'Menunggu toko menerima pesanan Anda',
+            'siap' => 'Makanan siap · mencari mitra pengantar',
+            _ => 'Toko sedang menyiapkan makanan',
+          };
+    final sub = _makan && o['status_merchant'] == 'baru'
+        ? 'Setelah toko menerima, kami carikan mitra pengantar.'
+        : _sekitar.isEmpty
+            ? 'Belum terlihat mitra aktif di dekat Anda · ${detik ~/ 60 > 0 ? '${detik ~/ 60} mnt ' : ''}${detik % 60} dtk'
+            : '${_sekitar.length} mitra aktif di sekitar · ${detik ~/ 60 > 0 ? '${detik ~/ 60} mnt ' : ''}${detik % 60} dtk';
     return [
-      Row(
-        children: [
-          const _TitikBerdenyut(),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-                !_makan
-                    ? 'Mencari mitra terdekat…'
-                    : switch (o['status_merchant']) {
-                        'baru' => 'Menunggu toko menerima…',
-                        'siap' => 'Makanan siap · mencari mitra…',
-                        _ => 'Toko menyiapkan makanan…',
-                      },
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Warna.teks)),
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [Color(0xFF0B3C8C), Color(0xFF1E74D6)]),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Warna.kuning, width: 2),
+          boxShadow: [BoxShadow(color: Warna.kuning.withValues(alpha: .35), blurRadius: 14)],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(judul,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15, height: 1.25)),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: const LinearProgressIndicator(minHeight: 6, backgroundColor: Colors.white24, color: Warna.kuning),
           ),
-        ],
-      ),
-      const SizedBox(height: 6),
-      Text(
-        _makan && o['status_merchant'] == 'baru'
-            ? 'Pesanan sudah dikirim ke toko. Setelah toko menerima, kami carikan mitra pengantar.'
-            : _sekitar.isEmpty
-                ? 'Belum terlihat mitra aktif di dekat Anda. Kami terus mencari.'
-                : '${_sekitar.length} mitra aktif di sekitar. Pesanan ditawarkan ke yang terdekat dulu.',
-        style: const TextStyle(color: Warna.redup),
+          const SizedBox(height: 6),
+          Text(sub, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+        ]),
       ),
       const SizedBox(height: 12),
-      ClipRRect(
-        borderRadius: BorderRadius.circular(99),
-        child: const LinearProgressIndicator(minHeight: 6, backgroundColor: Warna.lautMuda),
-      ),
-      const SizedBox(height: 6),
-      Text('Sudah mencari ${detik ~/ 60 > 0 ? '${detik ~/ 60} mnt ' : ''}${detik % 60} dtk',
-          style: const TextStyle(fontSize: 12, color: Warna.redup)),
-      const SizedBox(height: 16),
       if (_makan) ...[_kartuItem(), const SizedBox(height: 12)],
-      _kartuRute(o),
-      const SizedBox(height: 12),
-      _kartuTarif(o),
+      _kartuRuteTarif(o),
       const SizedBox(height: 12),
       if (!_makan || o['status_merchant'] == 'baru')
-      OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(foregroundColor: Warna.tenun, side: const BorderSide(color: Warna.tenun)),
-        onPressed: _batal,
-        icon: const Icon(Symbols.close_rounded),
-        label: const Text('Batalkan pencarian'),
-      ),
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Warna.tenun,
+            backgroundColor: const Color(0xFFFDECEC),
+            side: const BorderSide(color: Color(0xFFF2A3A3)),
+            minimumSize: const Size.fromHeight(48),
+          ),
+          onPressed: _batal,
+          child: const Text('Batalkan Pemesanan', style: TextStyle(fontWeight: FontWeight.w800)),
+        ),
     ];
+  }
+
+  /// Rute ringkas + tarif dalam satu kartu.
+  Widget _kartuRuteTarif(Map<String, dynamic> o) {
+    final jemput = (o['alamat_jemput'] as String?)?.trim();
+    final tujuan = (o['alamat_tujuan'] as String?)?.trim();
+    final catatan = (o['catatan'] as String?)?.trim();
+    final total = ((o['tarif'] as num?) ?? 0) + _totalMakanan;
+    final beli = o['layanan'] == 'beli';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 14, 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Warna.garis),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 4, right: 10),
+            child: Icon(
+              switch (o['layanan']) {
+                'mobil' => Symbols.directions_car_rounded,
+                'pickup' || 'truk' => Symbols.local_shipping_rounded,
+                'makan' => Symbols.restaurant_rounded,
+                _ => Symbols.two_wheeler_rounded,
+              },
+              color: Warna.laut,
+              fill: 1,
+              size: 28,
+            ),
+          ),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _barisTitik(Warna.laut, _makan ? 'Ambil di toko:' : 'Jemput:',
+                  (jemput == null || jemput.isEmpty) ? 'Titik di peta' : jemput,
+                  garis: _tujuan != null),
+              if (_tujuan != null)
+                _barisTitik(Warna.tenun, _makan ? 'Antar ke:' : 'Tujuan:',
+                    (tujuan == null || tujuan.isEmpty) ? 'Titik di peta' : tujuan),
+            ]),
+          ),
+        ]),
+        if (catatan != null && catatan.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Symbols.sticky_note_2_rounded, size: 16, color: Warna.redup),
+            const SizedBox(width: 6),
+            Expanded(child: Text(catatan, style: const TextStyle(fontSize: 13, color: Warna.teks))),
+          ]),
+        ],
+        const Divider(height: 20),
+        Row(children: [
+          const Icon(Symbols.payments_rounded, size: 18, color: Warna.redup, fill: 1),
+          const SizedBox(width: 6),
+          const Text('Tarif: ', style: TextStyle(color: Warna.redup)),
+          Text('${rupiah(total)} (Tunai)', style: const TextStyle(fontWeight: FontWeight.w800, color: Warna.teks)),
+          if (beli) const Text(' + harga barang', style: TextStyle(fontSize: 12, color: Warna.redup)),
+        ]),
+      ]),
+    );
   }
 
   // ----- diterima / dijemput / dalam_perjalanan -----
   List<Widget> _isiBerjalan(Map<String, dynamic> o, String s) {
-    final r = _rute;
-    final judul = switch (s) {
-      'diterima' => _makan ? 'Mitra menuju toko' : 'Mitra menuju lokasi Anda',
-      'dijemput' => _makan
-          ? 'Makanan sudah diambil mitra'
-          : (o['layanan'] == 'ojek' || o['layanan'] == 'mobil' ? 'Mitra sudah tiba — silakan naik' : 'Mitra sudah di lokasi'),
-      _ => 'Dalam perjalanan ke tujuan',
-    };
-    final sub = r == null
-        ? (s == 'dijemput' ? 'Siap berangkat' : 'Menghitung rute…')
-        : s == 'diterima'
-            ? '${_makan ? 'Sampai di toko' : 'Tiba'} sekitar ${teksMenit(r.menit)} · ${teksJarak(r.jarakKm)}'
-            : 'Sampai tujuan sekitar ${teksMenit(r.menit)} · sisa ${teksJarak(r.jarakKm)}';
-    return [
-      Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(judul, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Warna.teks)),
-                const SizedBox(height: 2),
-                Text(sub, style: const TextStyle(color: Warna.laut, fontWeight: FontWeight.w700)),
-              ],
-            ),
-          ),
-          if (r != null && s != 'dijemput') _JamTiba(menit: r.menit),
-        ],
-      ),
-      if (r != null && !r.dariJalan)
-        const Padding(
-          padding: EdgeInsets.only(top: 4),
-          child: Text('Perkiraan kasar (rute jalan belum tersedia).',
-              style: TextStyle(fontSize: 12, color: Warna.redup)),
-        ),
-      const SizedBox(height: 14),
-      _Tahapan(status: s),
-      const SizedBox(height: 14),
-      if (_mitra != null) _kartuMitra(_mitra!) else const LinearProgressIndicator(),
-      const SizedBox(height: 12),
-      if (_makan) ...[_kartuItem(), const SizedBox(height: 12)],
-      _kartuRute(o),
-      const SizedBox(height: 12),
-      _kartuTarif(o),
+    final m = _mitra;
+    final bawah = <Widget>[
+      if (_makan) ...[const SizedBox(height: 12), _kartuItem()],
       const SizedBox(height: 8),
       Row(
         children: [
@@ -561,7 +709,232 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
         ],
       ),
     ];
+
+    // 6. Dalam perjalanan
+    if (s == 'dalam_perjalanan') {
+      final tujuan = (o['alamat_tujuan'] as String?)?.trim();
+      return [
+        Text(_makan ? 'Makanan Menuju Anda' : 'Menuju Tujuan Anda',
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Warna.teks)),
+        const SizedBox(height: 10),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Symbols.location_on_rounded, color: Warna.tenun, fill: 1, size: 20),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_makan ? 'Antar ke:' : 'Tujuan:', style: const TextStyle(fontSize: 12, color: Warna.redup)),
+              Text((tujuan == null || tujuan.isEmpty) ? 'Titik di peta' : tujuan,
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: Warna.teks)),
+            ]),
+          ),
+        ]),
+        const Divider(height: 24),
+        if (m == null)
+          const LinearProgressIndicator()
+        else
+          Row(children: [
+            _avatarMitra(m, 44),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(m.nama, style: const TextStyle(fontWeight: FontWeight.w800, color: Warna.teks)),
+                Text(m.plat ?? '-', style: const TextStyle(fontSize: 12.5, color: Warna.redup)),
+              ]),
+            ),
+            if (_kecepatan != null)
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('${_kecepatan!.round()}',
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Warna.teks)),
+                const Text('km/jam', style: TextStyle(fontSize: 11.5, color: Warna.redup)),
+              ]),
+          ]),
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Warna.navy,
+            side: const BorderSide(color: Warna.garis),
+            minimumSize: const Size.fromHeight(46),
+          ),
+          onPressed: _bagikanPerjalanan,
+          icon: const Icon(Symbols.shield_person_rounded, fill: 1),
+          label: const Text('Bagikan Perjalanan', style: TextStyle(fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Warna.tenun,
+            side: const BorderSide(color: Warna.garis),
+            minimumSize: const Size.fromHeight(46),
+          ),
+          onPressed: _bantuanDarurat,
+          icon: const Icon(Symbols.sos_rounded, fill: 1),
+          label: const Text('Bantuan Darurat', style: TextStyle(fontWeight: FontWeight.w700)),
+        ),
+        ...bawah,
+      ];
+    }
+
+    // 5. Mitra ditemukan / sudah tiba
+    return [
+      if (s == 'dijemput')
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: const Color(0xFFE3F7EE), borderRadius: BorderRadius.circular(14)),
+          child: Row(children: [
+            const Icon(Symbols.where_to_vote_rounded, color: Color(0xFF0F9A5E), fill: 1),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _makan
+                    ? 'Makanan sudah diambil mitra.'
+                    : (o['layanan'] == 'ojek' || o['layanan'] == 'mobil'
+                        ? 'Mitra sudah tiba — silakan naik.'
+                        : 'Mitra sudah di lokasi.'),
+                style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0B6B47)),
+              ),
+            ),
+          ]),
+        ),
+      if (m == null)
+        const LinearProgressIndicator()
+      else ...[
+        Row(children: [
+          _avatarMitra(m, 60),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${m.nama} (Mitra JSN)',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Warna.teks)),
+              const SizedBox(height: 2),
+              Row(children: [
+                const Icon(Symbols.star_rounded, size: 16, color: Color(0xFFF5B700), fill: 1),
+                const SizedBox(width: 3),
+                Text(
+                    m.ratingRata == null
+                        ? 'Mitra baru'
+                        : '${m.ratingRata!.toStringAsFixed(1)} (${m.jumlahRating} ulasan)',
+                    style: const TextStyle(fontSize: 13, color: Warna.teks)),
+              ]),
+              const SizedBox(height: 2),
+              Text('${m.plat ?? '-'} • ${m.ringkasKendaraan}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Warna.redup)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          Material(
+            color: Warna.navy,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: m.noHp == null ? null : () => _buka('tel:+${m.noHp}'),
+              child: const Padding(
+                padding: EdgeInsets.all(12),
+                child: Icon(Symbols.call_rounded, color: Colors.white, fill: 1),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Material(
+              color: Warna.lautMuda,
+              borderRadius: BorderRadius.circular(30),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(30),
+                onTap: m.noHp == null
+                    ? null
+                    : () => _buka('https://wa.me/${m.noHp}?text='
+                        '${Uri.encodeComponent(s == 'dijemput' ? 'Halo kak, saya segera ke sana ya.' : 'Halo kak, saya menunggu di titik jemput ya.')}'),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(children: [
+                    Icon(Symbols.chat_rounded, color: Warna.laut, fill: 1, size: 20),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text('Kirim pesan ke mitra…',
+                          style: TextStyle(color: Warna.teks, fontWeight: FontWeight.w600)),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ],
+      const SizedBox(height: 12),
+      _kartuRuteTarif(o),
+      ...bawah,
+    ];
   }
+
+  Widget _avatarMitra(InfoMitra m, double ukuran) => GestureDetector(
+        onTap: () => _lihatFoto(m),
+        child: Container(
+          width: ukuran,
+          height: ukuran,
+          padding: const EdgeInsets.all(2.5),
+          decoration: const BoxDecoration(color: Warna.kuning, shape: BoxShape.circle),
+          child: CircleAvatar(
+            backgroundColor: Warna.lautMuda,
+            backgroundImage: m.fotoUrl == null ? null : NetworkImage(m.fotoUrl!),
+            child: m.fotoUrl != null
+                ? null
+                : Text(m.nama.isEmpty ? '?' : m.nama.characters.first.toUpperCase(),
+                    style: TextStyle(color: Warna.laut, fontSize: ukuran * .38, fontWeight: FontWeight.w800)),
+          ),
+        ),
+      );
+
+  /// Bagikan posisi & identitas mitra lewat WhatsApp (ke keluarga / teman).
+  void _bagikanPerjalanan() {
+    final m = _mitra;
+    final p = _posisiTampil ?? _jemput;
+    final tujuan = (_order?['alamat_tujuan'] as String?)?.trim();
+    final teks = [
+      'Saya sedang dalam perjalanan dengan Jasa Suruh Nagi (JSN).',
+      if (m != null) 'Mitra: ${m.nama} · ${m.plat ?? '-'} · ${m.ringkasKendaraan}',
+      if (m?.noHp != null) 'HP mitra: +${m!.noHp}',
+      if (tujuan != null && tujuan.isNotEmpty) 'Tujuan: $tujuan',
+      if (p != null) 'Posisi sekarang: https://maps.google.com/?q=${p.latitude},${p.longitude}',
+    ].join('\n');
+    _buka('https://wa.me/?text=${Uri.encodeComponent(teks)}');
+  }
+
+  void _bantuanDarurat() => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (c) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text('Bantuan Darurat', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            ),
+            ListTile(
+              leading: const Icon(Symbols.emergency_rounded, color: Warna.tenun, fill: 1),
+              title: const Text('Telepon 112'),
+              subtitle: const Text('Layanan darurat (polisi, ambulans, pemadam)'),
+              onTap: () => _buka('tel:112'),
+            ),
+            ListTile(
+              leading: const Icon(Symbols.share_location_rounded, color: Warna.laut, fill: 1),
+              title: const Text('Bagikan lokasi ke keluarga'),
+              onTap: () {
+                Navigator.pop(c);
+                _bagikanPerjalanan();
+              },
+            ),
+            if (AppConfig.waAdmin.isNotEmpty)
+              ListTile(
+                leading: const Icon(Symbols.support_agent_rounded, color: Warna.laut, fill: 1),
+                title: const Text('Hubungi admin JSN'),
+                onTap: () => _buka('https://wa.me/${AppConfig.waAdmin}?text='
+                    '${Uri.encodeComponent('DARURAT — pesanan ${widget.orderId.substring(0, 8)}. Mohon bantuan.')}'),
+              ),
+          ]),
+        ),
+      );
 
   // ----- selesai: pembayaran -----
   List<Widget> _isiSelesai(Map<String, dynamic> o) {
@@ -646,6 +1019,189 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
         child: const Text('Kembali ke beranda'),
       ),
     ];
+  }
+
+  // ----- 7. Selesai & rating (halaman penuh) -----
+  static const _pilihanPujian = ['Ramah', 'Berkendara Aman', 'Tepat Waktu', 'Sesuai Rute', 'Bersih & Rapi'];
+
+  Future<void> _selesaiDanKirim(Map<String, dynamic> o) async {
+    final bisaUlas = _sudahRating == false && o['mitra_id'] != null;
+    if (!bisaUlas) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      return;
+    }
+    if (_bintang == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pilih bintang dulu (1–5).')));
+      return;
+    }
+    setState(() => _kirimUlasan = true);
+    try {
+      final komentar = [
+        if (_pujian.isNotEmpty) _pujian.join(', '),
+        if (_ulasan.text.trim().isNotEmpty) _ulasan.text.trim(),
+      ].join(' — ');
+      await Api.kirimRating(
+        orderId: widget.orderId,
+        mitraId: o['mitra_id'] as String,
+        nilai: _bintang,
+        komentar: komentar.isEmpty ? null : komentar,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Terima kasih atas ulasan Anda!')));
+      Navigator.of(context).popUntil((r) => r.isFirst);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal mengirim ulasan: $e')));
+    } finally {
+      if (mounted) setState(() => _kirimUlasan = false);
+    }
+  }
+
+  Widget _halamanSelesai(Map<String, dynamic> o) {
+    final total = ((o['tarif'] as num?) ?? 0) + _totalMakanan;
+    final beli = o['layanan'] == 'beli';
+    final perjalanan = o['layanan'] == 'ojek' || o['layanan'] == 'mobil';
+    final bisaUlas = _sudahRating == false && o['mitra_id'] != null;
+    final m = _mitra;
+    return Column(children: [
+      Container(
+        width: double.infinity,
+        color: const Color(0xFF1E5FD6),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: const Text('Terima kasih sudah menggunakan JSN!',
+            textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+      ),
+      Expanded(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 14, offset: Offset(0, 4))],
+              ),
+              child: Column(children: [
+                const Icon(Symbols.check_circle_rounded, color: Color(0xFF1F9D61), size: 54),
+                const SizedBox(height: 8),
+                Text(perjalanan ? 'Perjalanan Selesai' : 'Pesanan Selesai',
+                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Warna.teks)),
+                const SizedBox(height: 6),
+                const Text('Total dibayar:', style: TextStyle(color: Warna.redup)),
+                Text(rupiah(total), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Warna.teks)),
+                if (beli)
+                  const Text('+ harga barang sesuai struk', style: TextStyle(color: Warna.redup, fontSize: 12.5)),
+                const SizedBox(height: 2),
+                const Text('Metode: Tunai', style: TextStyle(color: Warna.redup, fontSize: 12.5)),
+                const SizedBox(height: 10),
+                Theme(
+                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: const Text('Rincian pesanan', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                    children: [
+                      _barisStruk('Layanan', namaLayanan[o['layanan']] ?? '${o['layanan']}'),
+                      if (_makan) ...[
+                        _barisStruk('Harga makanan', rupiah(_totalMakanan)),
+                        _barisStruk('Ongkos kirim', rupiah(o['tarif'] as num?)),
+                      ],
+                      if (o['jarak_km'] != null) _barisStruk('Jarak', teksJarak((o['jarak_km'] as num).toDouble())),
+                      if (m != null) _barisStruk('Mitra', '${m.nama} · ${m.plat ?? '-'}'),
+                      _barisStruk('No. pesanan', '#JSN-${widget.orderId.substring(0, 6).toUpperCase()}'),
+                    ],
+                  ),
+                ),
+              ]),
+            ),
+            if (bisaUlas) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 14, offset: Offset(0, 4))],
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    if (m != null) ...[_avatarMitra(m, 56), const SizedBox(width: 12)],
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(
+                            perjalanan
+                                ? 'Bagaimana perjalanan bersama ${m?.nama ?? 'mitra'}?'
+                                : 'Bagaimana layanan ${m?.nama ?? 'mitra'}?',
+                            style: const TextStyle(fontWeight: FontWeight.w800, color: Warna.teks)),
+                        const SizedBox(height: 6),
+                        Row(children: [
+                          for (var i = 1; i <= 5; i++)
+                            GestureDetector(
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _bintang = i);
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 4),
+                                child: Icon(Symbols.star_rounded,
+                                    size: 34,
+                                    fill: i <= _bintang ? 1 : 0,
+                                    color: i <= _bintang ? const Color(0xFFF5B700) : Warna.garis),
+                              ),
+                            ),
+                        ]),
+                      ]),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  const Text('Komentar:', style: TextStyle(fontWeight: FontWeight.w700, color: Warna.teks)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final k in _pilihanPujian)
+                      FilterChip(
+                        label: Text(k),
+                        selected: _pujian.contains(k),
+                        showCheckmark: false,
+                        selectedColor: Warna.lautMuda,
+                        side: BorderSide(color: _pujian.contains(k) ? Warna.laut : Warna.garis),
+                        onSelected: (v) => setState(() => v ? _pujian.add(k) : _pujian.remove(k)),
+                      ),
+                  ]),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _ulasan,
+                    minLines: 3,
+                    maxLines: 5,
+                    maxLength: 300,
+                    decoration: const InputDecoration(
+                      hintText: 'Tulis ulasan untuk mitra…',
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                  ),
+                ]),
+              ),
+            ],
+          ],
+        ),
+      ),
+      SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF0B3C8C),
+              minimumSize: const Size.fromHeight(52),
+            ),
+            onPressed: _kirimUlasan ? null : () => _selesaiDanKirim(o),
+            child: _kirimUlasan
+                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                : Text(bisaUlas ? 'Selesai & Kirim Ulasan' : 'Kembali ke beranda',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          ),
+        ),
+      ),
+    ]);
   }
 
   List<Widget> _isiBatal(Map<String, dynamic> o) => [

@@ -36,6 +36,7 @@ class InfoMitra {
   final String? merk, warna;
   final int? tahun;
   final List<String> kelengkapan;
+  final DateTime? lokasiAt;
 
   static const _namaJenis = {
     'motor': 'Motor',
@@ -66,7 +67,8 @@ class InfoMitra {
         merk = r['merk_kendaraan'] as String?,
         warna = r['warna_kendaraan'] as String?,
         tahun = (r['tahun_kendaraan'] as num?)?.toInt(),
-        kelengkapan = [for (final k in (r['kelengkapan'] as List?) ?? const []) k as String];
+        kelengkapan = [for (final k in (r['kelengkapan'] as List?) ?? const []) k as String],
+        lokasiAt = r['lokasi_at'] == null ? null : DateTime.tryParse(r['lokasi_at'] as String);
 }
 
 /// Toko / warung untuk layanan Makanan.
