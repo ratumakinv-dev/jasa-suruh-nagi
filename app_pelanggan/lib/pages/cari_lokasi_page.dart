@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../services/cari_lokasi.dart';
+import '../services/google_peta.dart';
 import '../theme.dart';
 
 /// Halaman cari alamat / tempat / toko. Mengembalikan [HasilLokasi] yang dipilih.
@@ -25,8 +26,30 @@ class _CariLokasiPageState extends State<CariLokasiPage> {
   bool _memuat = false;
   String _terakhir = '';
 
+  bool _memilih = false;
+
+  /// Saran Google belum punya koordinat → ambil sekali saat dipilih (menutup sesi autocomplete).
+  Future<void> _pilih(HasilLokasi h) async {
+    if (h.titik != null) {
+      Navigator.pop(context, h);
+      return;
+    }
+    if (h.placeId == null || _memilih) return;
+    setState(() => _memilih = true);
+    final p = await GooglePeta.titikTempat(h.placeId!);
+    if (!mounted) return;
+    setState(() => _memilih = false);
+    if (p == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(GooglePeta.pesanKuota ?? 'Lokasi belum bisa diambil. Coba lagi atau geser peta.')));
+      return;
+    }
+    Navigator.pop(context, h.denganTitik(p));
+  }
+
   @override
   void dispose() {
+    GooglePeta.selesaiSesi(); // sesi pencarian berikutnya memakai token baru
     _tunda?.cancel();
     _kata.dispose();
     super.dispose();
@@ -92,7 +115,7 @@ class _CariLokasiPageState extends State<CariLokasiPage> {
         actions: const [SizedBox(width: 12)],
       ),
       body: Column(children: [
-        if (_memuat) const LinearProgressIndicator(minHeight: 2),
+        if (_memuat || _memilih) const LinearProgressIndicator(minHeight: 2),
         Expanded(
           child: q.length < 3
               ? const _Petunjuk()
@@ -126,17 +149,23 @@ class _CariLokasiPageState extends State<CariLokasiPage> {
                             subtitle: h.alamat == null
                                 ? null
                                 : Text(h.alamat!, maxLines: 2, overflow: TextOverflow.ellipsis),
-                            trailing: Text(jarakSingkat(widget.dekat, h.titik),
-                                style: const TextStyle(fontSize: 12, color: Warna.redup)),
-                            onTap: () => Navigator.pop(context, h),
+                            trailing: h.titik == null
+                                ? null
+                                : Text(jarakSingkat(widget.dekat, h.titik!),
+                                    style: const TextStyle(fontSize: 12, color: Warna.redup)),
+                            onTap: () => _pilih(h),
                           ),
                         );
                       },
                     ),
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: Text('Data peta © OpenStreetMap', style: TextStyle(fontSize: 11, color: Warna.redup)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: Text(
+              GooglePeta.aktif
+                  ? 'Saran tempat dari Google · Tips: cara paling cepat tetap geser pin di peta.'
+                  : 'Data peta © OpenStreetMap · Tips: cara paling cepat tetap geser pin di peta.',
+              style: const TextStyle(fontSize: 11, color: Warna.redup)),
         ),
       ]),
     );

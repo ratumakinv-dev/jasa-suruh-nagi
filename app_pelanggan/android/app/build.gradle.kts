@@ -7,6 +7,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Kunci Maps SDK dibaca dari android/local.properties (MAPS_API_KEY=...) — file ini TIDAK di-commit.
+val lokalProps = java.util.Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 android {
     namespace = "id.jasasuruhnagi.app_pelanggan"
     compileSdk = 37 // minimal 37: flutter_local_notifications & androidx.core 1.19
@@ -30,6 +36,8 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["MAPS_API_KEY"] =
+            lokalProps.getProperty("MAPS_API_KEY") ?: System.getenv("MAPS_API_KEY") ?: ""
     }
 
     buildTypes {

@@ -4,15 +4,20 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import 'api.dart';
+import 'google_peta.dart';
 
 /// Satu hasil pencarian lokasi.
 class HasilLokasi {
   final String nama;
   final String? alamat;
-  final LatLng titik;
+  /// null untuk saran Google Places: koordinat diambil saat dipilih (lihat [GooglePeta.titikTempat]).
+  final LatLng? titik;
+  final String? placeId;
   /// true = toko / warung terdaftar di JSN.
   final bool tokoJsn;
-  const HasilLokasi(this.nama, this.alamat, this.titik, {this.tokoJsn = false});
+  const HasilLokasi(this.nama, this.alamat, this.titik, {this.tokoJsn = false, this.placeId});
+
+  HasilLokasi denganTitik(LatLng p) => HasilLokasi(nama, alamat, p, tokoJsn: tokoJsn, placeId: placeId);
 }
 
 const _jarak = Distance();
@@ -36,6 +41,14 @@ Future<List<HasilLokasi>> cariLokasi(String kata, LatLng dekat) async {
       }
     }
   } catch (_) {}
+
+  // Google Places Autocomplete (bila kunci tersedia). Debounce & minimal 3 huruf di halaman cari.
+  if (GooglePeta.aktif) {
+    final saran = await GooglePeta.saranTempat(q, dekat);
+    hasil.addAll([for (final s in saran) HasilLokasi(s.nama, s.alamat, null, placeId: s.placeId)]);
+    if (saran.isNotEmpty || GooglePeta.pesanKuota == null) return hasil;
+    // kuota habis / ditolak → lanjut ke cadangan gratis di bawah
+  }
 
   try {
     const d = 0.6; // ± 60 km di sekitar titik peta

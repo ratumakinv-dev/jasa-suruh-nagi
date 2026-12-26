@@ -2,14 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;
 import 'package:latlong2/latlong.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../config.dart';
 import '../services/api.dart';
 import '../services/cari_lokasi.dart';
+import '../services/google_peta.dart';
 import '../services/rute.dart';
 import '../theme.dart';
 import '../util.dart';
@@ -29,7 +30,8 @@ class PesanPage extends StatefulWidget {
 }
 
 class _PesanPageState extends State<PesanPage> {
-  final _peta = MapController();
+  gm.GoogleMapController? _gmap;
+  double _zoom = 16;
   final _tengah = ValueNotifier<LatLng>(const LatLng(AppConfig.awalLat, AppConfig.awalLng));
   final _menggeser = ValueNotifier<bool>(false);
   Timer? _berhentiGeser;
@@ -44,6 +46,15 @@ class _PesanPageState extends State<PesanPage> {
 
   List<LatLng> _motor = [];
   Timer? _tunda;
+  LatLng? _motorDicariDi; // titik terakhir pencarian mitra (Haversine lokal, tanpa API Google)
+
+  // Alamat otomatis (Geocoding) — hanya setelah peta DIAM 1 detik, dengan cache ±11 m.
+  Timer? _tundaAlamat;
+  final _alamat = ValueNotifier<String?>(null);
+  String? _alamatJemput, _alamatTujuan;
+  LatLng? _garisKe; // ujung garis putus-putus jemput → tengah peta (diperbarui saat peta diam)
+  String? _kunciRute; // rute & tarif disimpan untuk pasangan titik ini
+  gm.BitmapDescriptor? _ikonMitra;
 
   PerkiraanTarif? _tarif;
   Rute? _rute;
@@ -79,29 +90,74 @@ class _PesanPageState extends State<PesanPage> {
   @override
   void dispose() {
     _tunda?.cancel();
+    _tundaAlamat?.cancel();
     _berhentiGeser?.cancel();
+    _alamat.dispose();
     _tengah.dispose();
     _menggeser.dispose();
     super.dispose();
   }
 
-  void _petaBergerak(MapCamera camera, bool gerakJari) {
-    _tengah.value = camera.center;
-    if (gerakJari) {
-      _menggeser.value = true;
-      _berhentiGeser?.cancel();
-      _berhentiGeser = Timer(const Duration(milliseconds: 280), () {
-        _menggeser.value = false;
-        HapticFeedback.selectionClick();
-      });
-    }
+  // ---- Peta: TIDAK ada panggilan API berbayar saat peta bergerak ----
+  void _petaBergerak(gm.CameraPosition c) {
+    _tengah.value = LatLng(c.target.latitude, c.target.longitude);
+    _zoom = c.zoom;
+    if (!_menggeser.value) _menggeser.value = true;
+    _alamat.value = null;
+  }
+
+  /// Peta berhenti: cari mitra (Supabase, gratis) & alamat (Google, berbayar) dengan debounce.
+  void _petaDiam() {
+    _berhentiGeser?.cancel();
+    _berhentiGeser = Timer(const Duration(milliseconds: 120), () {
+      if (_menggeser.value) HapticFeedback.selectionClick();
+      _menggeser.value = false;
+    });
+    final t = _tengah.value;
+    if (_langkah == 1 && _jemput != null) setState(() => _garisKe = t);
+
+    // mitra sekitar: hanya bila titik pindah > 300 m (hitung lokal, gratis)
     _tunda?.cancel();
-    _tunda = Timer(const Duration(milliseconds: 800), _cariMotor);
+    _tunda = Timer(const Duration(milliseconds: 800), () {
+      final lalu = _motorDicariDi;
+      if (lalu == null || Geolocator.distanceBetween(lalu.latitude, lalu.longitude, t.latitude, t.longitude) > 300) {
+        _cariMotor();
+      }
+    });
+
+    // alamat: cache dulu; API hanya setelah diam ≥ 1 detik
+    final ada = GooglePeta.alamatTersimpan(t);
+    if (ada != null) {
+      _alamat.value = ada;
+      return;
+    }
+    _tundaAlamat?.cancel();
+    if (_langkah > 1 || !GooglePeta.aktif) return;
+    _tundaAlamat = Timer(const Duration(milliseconds: 1000), () async {
+      final a = await GooglePeta.alamatDari(t);
+      if (!mounted) return;
+      if (_tengah.value == t) _alamat.value = a; // abaikan bila peta sudah digeser lagi
+      _beriTahuKuota();
+    });
+  }
+
+  void _beriTahuKuota() {
+    final m = GooglePeta.pesanKuota;
+    if (m == null || !mounted) return;
+    GooglePeta.pesanKuota = null; // tampil sekali saja
+    _pesan(m);
+  }
+
+  Future<void> _pindahKe(LatLng p, {double? zoom}) async {
+    _tengah.value = p;
+    await _gmap?.animateCamera(gm.CameraUpdate.newLatLngZoom(gm.LatLng(p.latitude, p.longitude), zoom ?? _zoom));
   }
 
   Future<void> _cariMotor() async {
+    final t = _tengah.value;
+    _motorDicariDi = t;
     try {
-      final m = await Api.mitraSekitar(_tengah.value, layanan: widget.layanan.kode);
+      final m = await Api.mitraSekitar(t, layanan: widget.layanan.kode);
       if (mounted) setState(() => _motor = m);
     } catch (_) {}
   }
@@ -122,8 +178,7 @@ class _PesanPageState extends State<PesanPage> {
         locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
       );
       final p = LatLng(pos.latitude, pos.longitude);
-      _peta.move(p, 17);
-      _tengah.value = p;
+      await _pindahKe(p, zoom: 17);
       _cariMotor();
     } catch (_) {
       if (!diam) _pesan('Lokasi belum didapat. Geser peta secara manual.');
@@ -134,47 +189,66 @@ class _PesanPageState extends State<PesanPage> {
 
   Future<void> _lanjut() async {
     HapticFeedback.lightImpact();
+    final t = _tengah.value;
+    // alamat untuk titik ini: dari cache / satu permintaan saja (dedupe di GooglePeta)
+    final alamat = _alamat.value ?? await GooglePeta.alamatDari(t);
+    if (!mounted) return;
     if (_langkah == 0) {
       setState(() {
-        _jemput = _tengah.value;
+        _jemput = t;
+        _alamatJemput = alamat;
+        _garisKe = t;
         _langkah = 1;
       });
-      // geser sedikit agar pengguna langsung bisa memilih tujuan
-      _peta.move(_tengah.value, _peta.camera.zoom > 15 ? 15 : _peta.camera.zoom);
+      if (_zoom > 15) _gmap?.animateCamera(gm.CameraUpdate.zoomTo(15));
     } else if (_langkah == 1) {
-      if (_jemput != null && jarakMeter(_jemput!, _tengah.value) < 30) {
+      if (_jemput != null && jarakMeter(_jemput!, t) < 30) {
         _pesan('Tujuan terlalu dekat dengan titik jemput. Geser peta ke tujuan.');
         return;
       }
       setState(() {
-        _tujuan = _tengah.value;
+        _tujuan = t;
+        _alamatTujuan = alamat;
         _langkah = 2;
-        _hitung = true;
-        _rute = null;
       });
-      try {
-        final hasil = await Future.wait([
-          Api.hitungTarif(widget.layanan.kode, _jemput!, _tujuan!),
-          cariRute(_jemput!, _tujuan!),
-        ]);
-        if (!mounted) return;
-        setState(() {
-          _tarif = hasil[0] as PerkiraanTarif?;
-          _rute = hasil[1] as Rute;
-        });
-      } catch (e) {
-        if (mounted) _pesan('Gagal menghitung tarif: $e');
-      } finally {
-        if (mounted) setState(() => _hitung = false);
-      }
+      await _hitungRuteDanTarif();
+    }
+  }
+
+  /// Routes API dipanggil HANYA di langkah Konfirmasi, dan hanya bila titik jemput/tujuan berubah.
+  Future<void> _hitungRuteDanTarif() async {
+    final j = _jemput, t = _tujuan;
+    if (j == null || t == null) return;
+    final kunci = '${j.latitude.toStringAsFixed(4)},${j.longitude.toStringAsFixed(4)}>'
+        '${t.latitude.toStringAsFixed(4)},${t.longitude.toStringAsFixed(4)}';
+    if (kunci == _kunciRute && _rute != null && _tarif != null) return; // sudah ada → tanpa request ulang
+    setState(() {
+      _hitung = true;
+      if (kunci != _kunciRute) _rute = null;
+    });
+    try {
+      final hasil = await Future.wait([
+        Api.hitungTarif(widget.layanan.kode, j, t),
+        GooglePeta.rute(j, t),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _tarif = hasil[0] as PerkiraanTarif?;
+        _rute = hasil[1] as Rute;
+        _kunciRute = kunci;
+      });
+      _beriTahuKuota();
+    } catch (e) {
+      if (mounted) _pesan('Gagal menghitung tarif: $e');
+    } finally {
+      if (mounted) setState(() => _hitung = false);
     }
   }
 
   void _kembali() {
     setState(() {
       if (_langkah == 2) {
-        _langkah = 1;
-        _tarif = null;
+        _langkah = 1; // rute & tarif tetap disimpan; dihitung ulang hanya bila titik berubah
       } else if (_langkah == 1) {
         _langkah = 0;
       }
@@ -217,9 +291,9 @@ class _PesanPageState extends State<PesanPage> {
       final id = await Api.buatOrder(
         layanan: widget.layanan.kode,
         jemput: _jemput!,
-        alamatJemput: _patokanJemput.text.trim(),
+        alamatJemput: _patokanJemput.text.trim().isNotEmpty ? _patokanJemput.text.trim() : (_alamatJemput ?? ''),
         tujuan: _tujuan,
-        alamatTujuan: _patokanTujuan.text.trim(),
+        alamatTujuan: _patokanTujuan.text.trim().isNotEmpty ? _patokanTujuan.text.trim() : (_alamatTujuan ?? ''),
         catatan: _catatan.text.trim(),
         perkiraan: _tarif,
       );
@@ -270,29 +344,36 @@ class _PesanPageState extends State<PesanPage> {
     return Stack(
       key: const ValueKey('peta'),
       children: [
-        FlutterMap(
-          mapController: _peta,
-          options: MapOptions(
-            initialCenter: _tengah.value,
-            initialZoom: 15,
-            onPositionChanged: _petaBergerak,
+        gm.GoogleMap(
+          initialCameraPosition: gm.CameraPosition(
+            target: gm.LatLng(_tengah.value.latitude, _tengah.value.longitude),
+            zoom: _zoom,
           ),
-          children: [
-            lapisanPeta(),
-            if (_jemput != null && _langkah == 1)
-              ValueListenableBuilder<LatLng>(
-                valueListenable: _tengah,
-                builder: (_, t, _) => PolylineLayer(polylines: [
-                  garisRute([_jemput!, t], warna: Warna.navy.withValues(alpha: .55), putus: true, tebal: 4),
-                ]),
+          onMapCreated: (c) {
+            _gmap = c;
+            c.moveCamera(gm.CameraUpdate.newLatLngZoom(gm.LatLng(_tengah.value.latitude, _tengah.value.longitude), _zoom));
+          },
+          onCameraMove: _petaBergerak, // hanya memperbarui state lokal
+          onCameraIdle: _petaDiam, // debounce → mitra sekitar & alamat
+          myLocationEnabled: false,
+          myLocationButtonEnabled: false,
+          zoomControlsEnabled: false,
+          mapToolbarEnabled: false,
+          compassEnabled: false,
+          trafficEnabled: false,
+          buildingsEnabled: false,
+          indoorViewEnabled: false,
+          markers: _penandaPilih(),
+          polylines: {
+            if (_jemput != null && _langkah == 1 && _garisKe != null)
+              gm.Polyline(
+                polylineId: const gm.PolylineId('bantu'),
+                points: [_gLL(_jemput!), _gLL(_garisKe!)],
+                color: Warna.navy.withValues(alpha: .6),
+                width: 4,
+                patterns: [gm.PatternItem.dash(18), gm.PatternItem.gap(12)],
               ),
-            MarkerLayer(markers: [
-              for (final m in _motor)
-                pakaiMobil(widget.layanan.kode) ? markerMobil(m, pickup: widget.layanan.kode != 'mobil') : markerMotor(m, utama: false),
-            ]),
-            if (_jemput != null && _langkah == 1) MarkerLayer(markers: [markerJemput(_jemput!)]),
-            atribusiPeta,
-          ],
+          },
         ),
         // Pin tetap di tengah; terangkat saat peta digeser.
         IgnorePointer(
@@ -421,6 +502,24 @@ class _PesanPageState extends State<PesanPage> {
                         ]),
                       ),
                     ],
+                    ValueListenableBuilder<String?>(
+                      valueListenable: _alamat,
+                      builder: (_, a, _) => a == null
+                          ? const SizedBox.shrink()
+                          : Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Row(children: [
+                                Icon(Symbols.location_on_rounded, size: 18, color: warnaPin, fill: 1),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(a,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontWeight: FontWeight.w600, color: Warna.teks)),
+                                ),
+                              ]),
+                            ),
+                    ),
                     if (_langkah == 0) _chipMitra(),
                     if (_langkah == 1)
                       Text('Geser peta sampai bendera merah tepat di tujuan.',
@@ -452,6 +551,47 @@ class _PesanPageState extends State<PesanPage> {
     );
   }
 
+  static gm.LatLng _gLL(LatLng p) => gm.LatLng(p.latitude, p.longitude);
+
+  static LatLng _tengahDua(LatLng a, LatLng b) =>
+      LatLng((a.latitude + b.latitude) / 2, (a.longitude + b.longitude) / 2);
+
+  static gm.LatLngBounds _batas(List<LatLng> titik) {
+    var s = titik.first.latitude, n = s, w = titik.first.longitude, e = w;
+    for (final p in titik) {
+      if (p.latitude < s) s = p.latitude;
+      if (p.latitude > n) n = p.latitude;
+      if (p.longitude < w) w = p.longitude;
+      if (p.longitude > e) e = p.longitude;
+    }
+    return gm.LatLngBounds(southwest: gm.LatLng(s, w), northeast: gm.LatLng(n, e));
+  }
+
+  Set<gm.Marker> _penandaPilih() {
+    final mobil = pakaiMobil(widget.layanan.kode);
+    final ikon = _ikonMitra ??= gm.AssetMapBitmap(
+      mobil ? 'assets/layanan/${widget.layanan.kode}.png' : 'assets/peta_motor.png',
+      width: mobil ? 30.0 : 40.0,
+    );
+    return {
+      for (var i = 0; i < _motor.length; i++)
+        gm.Marker(
+          markerId: gm.MarkerId('m$i'),
+          position: _gLL(_motor[i]),
+          icon: ikon,
+          anchor: const Offset(.5, .5),
+          consumeTapEvents: true,
+        ),
+      if (_jemput != null && _langkah == 1)
+        gm.Marker(
+          markerId: const gm.MarkerId('jemput'),
+          position: _gLL(_jemput!),
+          icon: gm.BitmapDescriptor.defaultMarkerWithHue(gm.BitmapDescriptor.hueAzure),
+          infoWindow: const gm.InfoWindow(title: 'Jemput'),
+        ),
+    };
+  }
+
   Future<void> _bukaCari() async {
     final jemput = _langkah == 0;
     final h = await Navigator.of(context).push<HasilLokasi>(MaterialPageRoute(
@@ -462,8 +602,9 @@ class _PesanPageState extends State<PesanPage> {
       ),
     ));
     if (h == null || !mounted) return;
-    _peta.move(h.titik, 17);
-    _tengah.value = h.titik;
+    final titik = h.titik;
+    if (titik == null) return;
+    await _pindahKe(titik, zoom: 17);
     final patokan = jemput ? _patokanJemput : _patokanTujuan;
     if (patokan.text.trim().isEmpty) patokan.text = h.nama;
     if (jemput) _cariMotor();
@@ -511,21 +652,42 @@ class _PesanPageState extends State<PesanPage> {
             height: 210,
             child: Stack(
               children: [
-                FlutterMap(
-                  key: ValueKey('rute-${r?.titik.length}'),
-                  options: MapOptions(
-                    initialCameraFit: CameraFit.coordinates(
-                      coordinates: [_jemput!, _tujuan!, ...?r?.titik],
-                      padding: const EdgeInsets.fromLTRB(40, 70, 40, 30),
-                      maxZoom: 16,
+                // Pratinjau statis (lite mode): tidak ada panggilan API tambahan, rute dari state.
+                gm.GoogleMap(
+                  key: ValueKey('rute-$_kunciRute-${r?.titik.length}'),
+                  liteModeEnabled: true,
+                  initialCameraPosition: gm.CameraPosition(target: _gLL(_tengahDua(_jemput!, _tujuan!)), zoom: 13),
+                  onMapCreated: (c) => Future.delayed(const Duration(milliseconds: 250), () {
+                    if (mounted) c.moveCamera(gm.CameraUpdate.newLatLngBounds(_batas([_jemput!, _tujuan!, ...?r?.titik]), 48));
+                  }),
+                  zoomControlsEnabled: false,
+                  mapToolbarEnabled: false,
+                  scrollGesturesEnabled: false,
+                  zoomGesturesEnabled: false,
+                  rotateGesturesEnabled: false,
+                  tiltGesturesEnabled: false,
+                  markers: {
+                    gm.Marker(
+                      markerId: const gm.MarkerId('jemput'),
+                      position: _gLL(_jemput!),
+                      icon: gm.BitmapDescriptor.defaultMarkerWithHue(gm.BitmapDescriptor.hueAzure),
                     ),
-                    interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
-                  ),
-                  children: [
-                    lapisanPeta(),
-                    if (r != null) PolylineLayer(polylines: [garisRute(r.titik, putus: !r.dariJalan)]),
-                    MarkerLayer(markers: [markerJemput(_jemput!), markerTujuan(_tujuan!)]),
-                  ],
+                    gm.Marker(
+                      markerId: const gm.MarkerId('tujuan'),
+                      position: _gLL(_tujuan!),
+                      icon: gm.BitmapDescriptor.defaultMarkerWithHue(gm.BitmapDescriptor.hueRed),
+                    ),
+                  },
+                  polylines: {
+                    if (r != null)
+                      gm.Polyline(
+                        polylineId: const gm.PolylineId('rute'),
+                        points: [for (final p in r.titik) _gLL(p)],
+                        color: Warna.laut,
+                        width: 5,
+                        patterns: r.dariJalan ? const [] : [gm.PatternItem.dash(16), gm.PatternItem.gap(10)],
+                      ),
+                  },
                 ),
                 Positioned(
                   left: 12,
@@ -555,8 +717,10 @@ class _PesanPageState extends State<PesanPage> {
         _kartu(
           child: Column(
             children: [
-              _barisLokasi(Warna.laut, _judulJemput, _patokanJemput.text, garis: true),
-              _barisLokasi(Warna.tenun, _judulTujuan, _patokanTujuan.text),
+              _barisLokasi(Warna.laut, _judulJemput,
+                  _patokanJemput.text.trim().isNotEmpty ? _patokanJemput.text : (_alamatJemput ?? ''), garis: true),
+              _barisLokasi(Warna.tenun, _judulTujuan,
+                  _patokanTujuan.text.trim().isNotEmpty ? _patokanTujuan.text : (_alamatTujuan ?? '')),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
