@@ -46,6 +46,7 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
   @override
   void dispose() {
     _detik?.cancel();
+    _kodePelanggan.dispose();
     super.dispose();
   }
 
@@ -93,9 +94,9 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
                 : p.statusMerchant == 'diproses'
                     ? 3
                     : p.statusMerchant == 'siap'
-                        ? ((_serahTerima || kurirDekat) && p.mitraNama != null ? 5 : 4)
+                        ? (p.ambilSendiri ? 7 : ((_serahTerima || kurirDekat) && p.mitraNama != null ? 5 : 4))
                         : 2;
-        final judul = layar == 5 ? 'Serah Terima Pesanan' : 'Pesanan #${p.kode}';
+        final judul = layar == 5 || layar == 7 ? 'Serah Terima Pesanan' : 'Pesanan #${p.kode}';
         return Scaffold(
           backgroundColor: Warna.pasir,
           appBar: AppBar(
@@ -112,6 +113,7 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
             3 => _layarDisiapkan(p),
             4 => _layarMenungguKurir(p),
             5 => _layarSerahTerima(p),
+            7 => _layarAmbilPelanggan(p),
             _ => _layarSelesai(p),
           },
           bottomNavigationBar: _tombolBawah(p, layar),
@@ -143,6 +145,11 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
           memuat: _proses,
           onPressed: _proses ? null : () => _serahkan(p),
         )),
+      7 => bungkus(TombolBiru(
+          label: 'SERAHKAN KE PELANGGAN',
+          memuat: _proses,
+          onPressed: _proses ? null : () => _serahkanPelanggan(p),
+        )),
       6 => bungkus(TombolBiru(label: 'KEMBALI KE DASHBOARD', onPressed: () => Navigator.pop(context))),
       _ => null,
     };
@@ -168,6 +175,98 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
     if (!ya) return;
     await _aksi(() => Api.serahkan(p.id), berhasil: 'Pesanan diserahkan ke kurir.');
   }
+
+  final _kodePelanggan = TextEditingController();
+
+  Future<void> _serahkanPelanggan(Pesanan p) async {
+    final kode = _kodePelanggan.text.trim();
+    if (kode.isNotEmpty && kode.length != 4) {
+      _pesan('Kode pengambilan 4 digit.');
+      return;
+    }
+    if (kode.isEmpty) {
+      final ya = await _tanya('Serahkan tanpa memeriksa kode? Pastikan orangnya benar ${p.pelangganNama} '
+          'dan pembayaran ${rupiah(p.totalMakanan)} sudah diterima.');
+      if (!ya) return;
+    }
+    await _aksi(() => Api.serahkanPelanggan(p.id, kode.isEmpty ? null : kode), berhasil: 'Pesanan diambil pelanggan.');
+  }
+
+  Widget _layarAmbilPelanggan(Pesanan p) => ListView(padding: const EdgeInsets.all(16), children: [
+        Kartu(
+          warna: const Color(0xFFE3F7EE),
+          child: Row(children: [
+            const Icon(Symbols.shopping_bag_rounded, color: hijauTua, fill: 1, size: 30),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Menunggu pelanggan datang', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                Text('${p.pelangganNama} akan mengambil sendiri di toko.', style: const TextStyle(color: Warna.redup)),
+              ]),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Kartu(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Kode dari pelanggan', style: TextStyle(fontWeight: FontWeight.w800)),
+            const Text('Minta pelanggan menunjukkan kode 4 digit di aplikasinya, lalu ketik di sini.',
+                style: TextStyle(color: Warna.redup, fontSize: 12.5)),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _kodePelanggan,
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              textAlign: TextAlign.center,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: 12),
+              decoration: InputDecoration(
+                hintText: '••••',
+                counterText: '',
+                filled: true,
+                fillColor: Warna.pasir,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              ),
+            ),
+            if (p.pelangganHp != null) ...[
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: _gayaGaris(),
+                    onPressed: () => _buka('tel:+${p.pelangganHp}'),
+                    icon: const Icon(Symbols.call_rounded, fill: 1, size: 20),
+                    label: const Text('Telepon'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: _gayaGaris(),
+                    onPressed: () => _buka('https://wa.me/${p.pelangganHp}'),
+                    icon: const Icon(Symbols.chat_rounded, fill: 1, size: 20),
+                    label: const Text('Chat'),
+                  ),
+                ),
+              ]),
+            ],
+          ]),
+        ),
+        const SizedBox(height: 12),
+        _kartuItem(p, centang: false),
+        const SizedBox(height: 12),
+        Kartu(
+          warna: Warna.kuningMuda,
+          child: Row(children: [
+            const Icon(Symbols.payments_rounded, color: Color(0xFF8A6200), fill: 1),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text('Terima pembayaran tunai ${rupiah(p.totalMakanan)} dari pelanggan.',
+                  style: const TextStyle(color: Color(0xFF8A6200), fontWeight: FontWeight.w700)),
+            ),
+          ]),
+        ),
+      ]);
 
   Future<bool> _tanya(String teks) async =>
       await showDialog<bool>(
@@ -242,7 +341,19 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
       ),
       const SizedBox(height: 12),
       _kartuItem(p, centang: true),
-      if (p.mitraNama != null) ...[
+      if (p.ambilSendiri) ...[
+        const SizedBox(height: 12),
+        Kartu(
+          child: Row(children: [
+            const Icon(Symbols.shopping_bag_rounded, color: hijauTua, fill: 1),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text('Pelanggan ambil sendiri di toko · kode ${p.kodeAmbil ?? '-'}',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ]),
+        ),
+      ] else if (p.mitraNama != null) ...[
         const SizedBox(height: 12),
         Kartu(
           child: Row(children: [
@@ -267,7 +378,20 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
 
   Widget _kartuItem(Pesanan p, {required bool centang}) => Kartu(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Items', style: TextStyle(fontWeight: FontWeight.w800, color: Warna.teks)),
+          Row(children: [
+            const Expanded(child: Text('Items', style: TextStyle(fontWeight: FontWeight.w800, color: Warna.teks))),
+            if (p.ambilSendiri) const Lencana('AMBIL SENDIRI', hijauTua),
+          ]),
+          if (p.alatMakan || p.jikaHabis == 'batalkan') ...[
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 4, children: [
+              if (p.alatMakan) const Lencana('Sertakan alat makan', Warna.laut),
+              if (p.jikaHabis == 'batalkan') const Lencana('Bila habis: batalkan menu itu', Color(0xFFE07A00)),
+            ]),
+          ] else if (p.jikaHabis == 'hubungi' && p.aktif) ...[
+            const SizedBox(height: 4),
+            const Text('Bila ada menu habis: hubungi pelanggan', style: TextStyle(fontSize: 12, color: Warna.redup)),
+          ],
           const SizedBox(height: 6),
           for (var i = 0; i < p.items.length; i++)
             InkWell(
@@ -290,6 +414,8 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
                               decoration: centang && _dicentang.contains(i) ? TextDecoration.lineThrough : null)),
+                      if ((p.items[i].opsi ?? '').isNotEmpty)
+                        Text(p.items[i].opsi!, style: const TextStyle(fontSize: 12.5, color: Warna.laut, fontWeight: FontWeight.w600)),
                       if ((p.items[i].catatan ?? '').isNotEmpty)
                         Text('Catatan: ${p.items[i].catatan}', style: const TextStyle(fontSize: 12.5, color: Color(0xFFB98500))),
                     ]),
@@ -569,6 +695,7 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
   Widget _layarSelesai(Pesanan p) {
     final komisi = komisiAplikasi(p.totalMakanan);
     final teks = switch (p.status) {
+      'selesai' when p.ambilSendiri => 'Pesanan Selesai &\nDiambil Pelanggan!',
       'selesai' => 'Pesanan Selesai &\nDiterima Pelanggan!',
       _ => 'Pesanan Selesai &\nDiambil!',
     };
@@ -605,7 +732,7 @@ class _DetailPesananPageState extends State<DetailPesananPage> {
           _baris('Komisi Aplikasi:', komisi == 0 ? 'Rp0' : '-${rupiah(komisi)}',
               warna: komisi == 0 ? Warna.teks : Warna.tenun, catatan: komisi == 0 ? 'Gratis selama masa uji coba' : null),
           const Divider(height: 20, color: Warna.garis),
-          _baris('Metode:', 'Tunai dari kurir'),
+          _baris('Metode:', p.ambilSendiri ? 'Tunai dari pelanggan' : 'Tunai dari kurir'),
           if (p.diambilAt != null) ...[
             const Divider(height: 20, color: Warna.garis),
             _baris('Diambil:', waktuSingkat(p.diambilAt!)),

@@ -28,6 +28,9 @@ class _MenuFormPageState extends State<MenuFormPage> {
   final _deskripsi = TextEditingController();
   final _kategori = TextEditingController();
   final _stok = TextEditingController();
+  final _hargaCoret = TextEditingController();
+  bool _rekomendasi = false;
+  List<GrupOpsi> _opsi = [];
   String? _foto;
   Uint8List? _fotoBaru;
   bool _unggah = false;
@@ -48,6 +51,11 @@ class _MenuFormPageState extends State<MenuFormPage> {
       _foto = a.foto;
       _tersedia = a.tersedia;
       _stok.text = a.stok?.toString() ?? '';
+      _hargaCoret.text = a.hargaCoret?.toString() ?? '';
+      _rekomendasi = a.rekomendasi;
+      _opsi = [
+        for (final g in a.opsi) GrupOpsi(nama: g.nama, wajib: g.wajib, maks: g.maks, pilihan: [...g.pilihan]),
+      ];
     }
     _harga.addListener(() => setState(() {}));
   }
@@ -100,6 +108,13 @@ class _MenuFormPageState extends State<MenuFormPage> {
       _pesan('Tunggu foto selesai diunggah.');
       return;
     }
+    for (final g in _opsi) {
+      if (g.nama.trim().isEmpty || g.pilihan.isEmpty || g.pilihan.any((p) => p.nama.trim().isEmpty)) {
+        _pesan('Lengkapi varian: setiap kelompok perlu nama dan minimal 1 pilihan.');
+        return;
+      }
+      if (g.maks > g.pilihan.length) g.maks = g.pilihan.length;
+    }
     setState(() => _simpan = true);
     try {
       await Api.simpanMenu(
@@ -112,6 +127,13 @@ class _MenuFormPageState extends State<MenuFormPage> {
         foto: _foto,
         tersedia: _tersedia && (int.tryParse(_stok.text.trim()) ?? 1) > 0,
         stok: int.tryParse(_stok.text.trim()),
+        hargaCoret: () {
+          final c = int.tryParse(_hargaCoret.text.trim());
+          final h = int.parse(_harga.text.replaceAll(RegExp(r'[^0-9]'), ''));
+          return (c != null && c > h) ? c : null;
+        }(),
+        rekomendasi: _rekomendasi,
+        opsi: _opsi,
       );
       HapticFeedback.mediumImpact();
       if (mounted) Navigator.pop(context, true);
@@ -187,6 +209,24 @@ class _MenuFormPageState extends State<MenuFormPage> {
             ),
             const SizedBox(height: 12),
             TextFormField(
+              controller: _hargaCoret,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: _dekor(Symbols.sell_rounded, 'Harga coret / harga normal (boleh kosong)').copyWith(
+                helperText: 'Isi bila menu sedang diskon, mis. normal 30000 → jual 25000. Tampil dicoret.',
+                helperMaxLines: 2,
+              ),
+              validator: (v) {
+                if ((v ?? '').trim().isEmpty) return null;
+                final c = int.tryParse(v!.trim());
+                final h = int.tryParse(_harga.text.trim());
+                if (c == null) return 'Angka tidak valid';
+                if (h != null && c <= h) return 'Harus lebih besar dari harga jual';
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
               controller: _kategori,
               textCapitalization: TextCapitalization.words,
               decoration: _dekor(Symbols.category_rounded, 'Kategori (boleh kosong)'),
@@ -234,11 +274,152 @@ class _MenuFormPageState extends State<MenuFormPage> {
                 return (n == null || n > 99999) ? 'Stok tidak valid' : null;
               },
             ),
+            const SizedBox(height: 12),
+            Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              child: SwitchListTile(
+                value: _rekomendasi,
+                onChanged: (v) => setState(() => _rekomendasi = v),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                secondary: const Icon(Symbols.thumb_up_rounded, color: Warna.laut, fill: 1),
+                title: const Text('Menu rekomendasi', style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Tampil paling atas di bagian "Untukmu" & kartu toko'),
+              ),
+            ),
+            const SizedBox(height: 16),
+            _bagianVarian(),
             const SizedBox(height: 20),
             TombolBiru(label: 'SIMPAN & PUBLIKASIKAN', memuat: _simpan, onPressed: _simpanMenu),
           ],
         ),
       ),
+    );
+  }
+
+  // ---------------- Varian / tambahan ----------------
+  Widget _bagianVarian() => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Row(children: [
+            Icon(Symbols.tune_rounded, color: Warna.laut),
+            SizedBox(width: 8),
+            Expanded(child: Text('Varian & tambahan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+          ]),
+          const Text('Mis. "Level pedas" (wajib, pilih 1) atau "Tambahan" (opsional: telur +Rp4.000, keju +Rp5.000).',
+              style: TextStyle(color: Warna.redup, fontSize: 12.5)),
+          for (var gi = 0; gi < _opsi.length; gi++) _kartuGrup(gi),
+          const SizedBox(height: 8),
+          if (_opsi.length < 5)
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+              onPressed: () => setState(() => _opsi.add(GrupOpsi(nama: '', pilihan: [(nama: '', harga: 0)]))),
+              icon: const Icon(Symbols.add_rounded),
+              label: const Text('Tambah kelompok varian'),
+            ),
+          if (_opsi.isEmpty)
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              ActionChip(
+                label: const Text('+ Level pedas'),
+                onPressed: () => setState(() => _opsi.add(GrupOpsi(nama: 'Level pedas', wajib: true, pilihan: [
+                      (nama: 'Tidak pedas', harga: 0),
+                      (nama: 'Sedang', harga: 0),
+                      (nama: 'Pedas', harga: 0),
+                    ]))),
+              ),
+              ActionChip(
+                label: const Text('+ Tambahan'),
+                onPressed: () => setState(() => _opsi.add(GrupOpsi(nama: 'Tambahan', maks: 3, pilihan: [
+                      (nama: 'Telur', harga: 4000),
+                      (nama: 'Nasi', harga: 5000),
+                    ]))),
+              ),
+              ActionChip(
+                label: const Text('+ Ukuran'),
+                onPressed: () => setState(() => _opsi.add(GrupOpsi(nama: 'Ukuran', wajib: true, pilihan: [
+                      (nama: 'Reguler', harga: 0),
+                      (nama: 'Jumbo', harga: 5000),
+                    ]))),
+              ),
+            ]),
+        ]),
+      );
+
+  Widget _kartuGrup(int gi) {
+    final g = _opsi[gi];
+    return Container(
+      key: ObjectKey(g),
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: Warna.pasir, borderRadius: BorderRadius.circular(14), border: Border.all(color: Warna.garis)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: TextFormField(
+              initialValue: g.nama,
+              maxLength: 40,
+              decoration: const InputDecoration(isDense: true, labelText: 'Nama kelompok', counterText: ''),
+              onChanged: (v) => g.nama = v,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Hapus kelompok',
+            onPressed: () => setState(() => _opsi.removeAt(gi)),
+            icon: const Icon(Symbols.delete_rounded, color: Warna.tenun),
+          ),
+        ]),
+        Row(children: [
+          Checkbox(value: g.wajib, onChanged: (v) => setState(() => g.wajib = v ?? false)),
+          const Text('Wajib dipilih'),
+          const Spacer(),
+          const Text('Maks. pilih '),
+          DropdownButton<int>(
+            value: g.maks.clamp(1, 15),
+            underline: const SizedBox.shrink(),
+            items: [for (var i = 1; i <= 10; i++) DropdownMenuItem(value: i, child: Text('$i'))],
+            onChanged: (v) => setState(() => g.maks = v ?? 1),
+          ),
+        ]),
+        for (var pi = 0; pi < g.pilihan.length; pi++)
+          Row(key: ValueKey((identityHashCode(g), pi, g.pilihan.length)), children: [
+            Expanded(
+              flex: 3,
+              child: TextFormField(
+                initialValue: g.pilihan[pi].nama,
+                maxLength: 40,
+                decoration: InputDecoration(isDense: true, hintText: 'Pilihan ${pi + 1}', counterText: ''),
+                onChanged: (v) => g.pilihan[pi] = (nama: v, harga: g.pilihan[pi].harga),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: TextFormField(
+                initialValue: g.pilihan[pi].harga == 0 ? '' : '${g.pilihan[pi].harga}',
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(isDense: true, hintText: '+Rp (0)', counterText: ''),
+                onChanged: (v) => g.pilihan[pi] = (nama: g.pilihan[pi].nama, harga: int.tryParse(v) ?? 0),
+              ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              onPressed: g.pilihan.length <= 1 ? null : () => setState(() => g.pilihan.removeAt(pi)),
+              icon: const Icon(Symbols.close_rounded, size: 18),
+            ),
+          ]),
+        if (g.pilihan.length < 15)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(minimumSize: const Size(0, 36)),
+              onPressed: () => setState(() => g.pilihan.add((nama: '', harga: 0))),
+              icon: const Icon(Symbols.add_rounded, size: 18),
+              label: const Text('Tambah pilihan'),
+            ),
+          ),
+      ]),
     );
   }
 

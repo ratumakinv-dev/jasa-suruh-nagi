@@ -21,6 +21,8 @@ import 'daftar_toko_page.dart';
 import 'detail_pesanan_page.dart';
 import 'laporan_page.dart';
 import 'menu_form_page.dart';
+import 'promo_page.dart';
+import 'ulasan_page.dart';
 
 /// Beranda JSN Merchant: Beranda · Pesanan · Menu · Profil.
 class BerandaPage extends StatefulWidget {
@@ -39,6 +41,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
   String? _fotoPemilik;
   bool _gantiFoto = false;
   bool _ubahBuka = false;
+  ({double? rata, int jumlah, List<int> per})? _rating;
   int _tab = 0;
 
   /// Pesanan aktif + 2 hari terakhir (realtime). Dipakai juga oleh halaman detail.
@@ -91,6 +94,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
     }).catchError((_) {});
     _muatPesanan();
     _muatMenu();
+    _muatRating();
     Api.profilSaya().then((p) {
       if (p == null || !mounted) return;
       setState(() {
@@ -150,6 +154,25 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
     } catch (_) {
     } finally {
       if (mounted) setState(() => _memuatMenu = false);
+    }
+  }
+
+  Future<void> _muatRating() async {
+    try {
+      final r = await Api.ratingToko(_toko.id);
+      if (mounted) setState(() => _rating = r);
+    } catch (_) {}
+  }
+
+  void _bukaUlasan() => Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => UlasanPage(toko: _toko)))
+      .then((_) => _muatRating());
+
+  Future<void> _bukaPromo() async {
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => PromoPage(toko: _toko)));
+    if (ok == true) {
+      await _muatToko();
+      _pesan('Promo & tampilan toko disimpan.');
     }
   }
 
@@ -348,7 +371,7 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
 
     return RefreshIndicator(
       onRefresh: () async {
-        await Future.wait([_muatPesanan(), _muatToko(), _muatMenu()]);
+        await Future.wait([_muatPesanan(), _muatToko(), _muatMenu(), _muatRating()]);
       },
       child: ListView(padding: EdgeInsets.zero, children: [
         Container(
@@ -418,13 +441,18 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
                       const VerticalDivider(width: 20, color: Warna.garis),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          const Text('Menu Tersedia:', style: TextStyle(color: Warna.redup, fontSize: 12.5)),
-                          Row(children: [
-                            const Icon(Symbols.restaurant_menu_rounded, color: Warna.kuning, fill: 1, size: 20),
-                            const SizedBox(width: 4),
-                            Text('${_menu.where((m) => m.tersedia).length}/${_menu.length}',
-                                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                          ]),
+                          const Text('Rating Toko:', style: TextStyle(color: Warna.redup, fontSize: 12.5)),
+                          InkWell(
+                            onTap: _bukaUlasan,
+                            child: Row(children: [
+                              const Icon(Symbols.star_rounded, color: Warna.kuning, fill: 1, size: 22),
+                              const SizedBox(width: 4),
+                              Text(_rating?.rata?.toStringAsFixed(1) ?? '-',
+                                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                              const SizedBox(width: 4),
+                              Text('(${_rating?.jumlah ?? 0})', style: const TextStyle(color: Warna.redup, fontSize: 12.5)),
+                            ]),
+                          ),
                         ]),
                       ),
                     ]),
@@ -433,20 +461,43 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
               ),
               const SizedBox(height: 12),
               GridView.count(
-                crossAxisCount: 2,
+                crossAxisCount: 3,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                childAspectRatio: 2.3,
+                childAspectRatio: 1.35,
                 children: [
                   _ubin(Symbols.restaurant_rounded, 'Kelola Menu', () => setState(() => _tab = 2)),
                   _ubin(Symbols.history_rounded, 'Riwayat', () => _keTabPesanan(1)),
                   _ubin(Symbols.bar_chart_rounded, 'Laporan',
                       () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LaporanPage(toko: _toko)))),
+                  _ubin(Symbols.sell_rounded, 'Promo', _bukaPromo),
+                  _ubin(Symbols.reviews_rounded, 'Ulasan', _bukaUlasan),
                   _ubin(Symbols.settings_rounded, 'Pengaturan', () => setState(() => _tab = 3)),
                 ],
               ),
+              if (_toko.diskonPersen > 0 || (_toko.promoTeks ?? '').isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Kartu(
+                  onTap: _bukaPromo,
+                  warna: const Color(0xFFFFEFEF),
+                  child: Row(children: [
+                    const Icon(Symbols.sell_rounded, color: Warna.tenun, fill: 1),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        [
+                          if (_toko.diskonPersen > 0) 'Diskon ${_toko.diskonPersen}% aktif',
+                          if ((_toko.promoTeks ?? '').isNotEmpty) _toko.promoTeks!,
+                        ].join(' · '),
+                        style: const TextStyle(fontWeight: FontWeight.w700, color: Warna.tenun),
+                      ),
+                    ),
+                    const Icon(Symbols.chevron_right_rounded, color: Warna.tenun),
+                  ]),
+                ),
+              ],
               const SizedBox(height: 12),
               Kartu(
                 padding: EdgeInsets.zero,
@@ -523,7 +574,11 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(ikon, color: Warna.navy, size: 24),
           const SizedBox(height: 4),
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w700, color: Warna.teks)),
+          Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w700, color: Warna.teks, fontSize: 13)),
         ]),
       );
 
@@ -784,7 +839,15 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
                 ),
                 const Icon(Symbols.edit_rounded, size: 18, color: Warna.redup),
               ]),
-              Text(rupiah(m.harga), style: const TextStyle(fontWeight: FontWeight.w700)),
+              Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text(rupiah(m.harga), style: const TextStyle(fontWeight: FontWeight.w700)),
+                if (m.hargaCoret != null && m.hargaCoret! > m.harga)
+                  Text(rupiah(m.hargaCoret),
+                      style: const TextStyle(fontSize: 12, color: Warna.redup, decoration: TextDecoration.lineThrough)),
+                if (m.rekomendasi) const Icon(Symbols.thumb_up_rounded, size: 15, color: Warna.tenun, fill: 1),
+                if (m.opsi.isNotEmpty)
+                  Text('${m.opsi.length} varian', style: const TextStyle(fontSize: 11.5, color: Warna.laut, fontWeight: FontWeight.w700)),
+              ]),
               const SizedBox(height: 4),
               Row(children: [
                 Expanded(
@@ -946,6 +1009,19 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
         padding: EdgeInsets.zero,
         child: Column(children: [
           _menuSetel(Symbols.schedule_rounded, 'Jam Operasional', sub: _toko.jamBuka ?? 'Belum diisi', onTap: _ubahJam),
+          _garis(),
+          _menuSetel(Symbols.sell_rounded, 'Promo, Jenis Masakan & Ambil Sendiri',
+              sub: [
+                _toko.diskonPersen > 0 ? 'Diskon ${_toko.diskonPersen}%' : 'Tanpa diskon',
+                _toko.bisaAmbil ? 'ambil sendiri aktif' : 'hanya diantar',
+              ].join(' · '),
+              onTap: _bukaPromo),
+          _garis(),
+          _menuSetel(Symbols.reviews_rounded, 'Ulasan Pelanggan',
+              sub: _rating == null || _rating!.jumlah == 0
+                  ? 'Belum ada ulasan'
+                  : '★ ${_rating!.rata?.toStringAsFixed(1)} dari ${_rating!.jumlah} ulasan',
+              onTap: _bukaUlasan),
           _garis(),
           _menuSetel(Symbols.location_on_rounded, 'Alamat & Pin Lokasi Peta', sub: _toko.alamat, onTap: _ubahDataToko),
           _garis(),

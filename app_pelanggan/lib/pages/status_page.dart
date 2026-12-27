@@ -13,6 +13,7 @@ import '../services/rute.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets/peta_jsn.dart';
+import '../widgets/ambil_sendiri.dart';
 import '../widgets/rating.dart';
 
 const _berjalan = ['diterima', 'dijemput', 'dalam_perjalanan'];
@@ -60,6 +61,7 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
   List<Map<String, dynamic>> _items = [];
   bool _itemDimuat = false;
   bool get _makan => _order?['layanan'] == 'makan';
+  bool get _ambil => _order?['metode'] == 'ambil';
   int get _totalMakanan => (_order?['total_makanan'] as num?)?.toInt() ?? 0;
 
   bool _petaSiap = false;
@@ -118,7 +120,7 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
         'diterima' => 'Mitra menerima pesanan Anda dan sedang menuju lokasi.',
         'dijemput' => 'Mitra sudah sampai di titik jemput.',
         'dalam_perjalanan' => 'Dalam perjalanan ke tujuan.',
-        'selesai' => 'Pesanan selesai. Silakan bayar tunai ke mitra.',
+        'selesai' => _ambil ? 'Pesanan sudah diambil. Selamat menikmati!' : 'Pesanan selesai. Silakan bayar tunai ke mitra.',
         'batal' => 'Pesanan dibatalkan.',
         'menunggu' => 'Mencari mitra lain…',
         _ => null,
@@ -331,6 +333,8 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
       appBar: _appBar(),
       body: o == null
           ? const Center(child: CircularProgressIndicator())
+          : _ambil && s != 'batal'
+              ? LacakAmbilSendiri(order: o, items: _items, onBatalkan: _batal)
           : s == 'selesai'
               ? _halamanSelesai(o)
               : Stack(
@@ -384,6 +388,12 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
     final r = _rute;
     final id = '#JSN-${widget.orderId.substring(0, 6).toUpperCase()}';
     final judul = switch (s) {
+      'menunggu' when _ambil => switch (o?['status_merchant']) {
+          'siap' => 'Siap Diambil',
+          'diproses' => 'Sedang Disiapkan',
+          _ => 'Menunggu Toko',
+        },
+      'selesai' when _ambil => 'Sudah Diambil',
       'menunggu' => _makan
           ? (o?['status_merchant'] == 'baru' ? 'Menunggu Toko' : 'Mencari Mitra')
           : 'Mencari Driver',
@@ -1113,6 +1123,10 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
                 ),
               ]),
             ),
+            if (_makan) ...[
+              const SizedBox(height: 14),
+              FormUlasanToko(orderId: widget.orderId, namaToko: '${o['alamat_jemput'] ?? 'toko'}'.split(' · ').first),
+            ],
             if (bisaUlas) ...[
               const SizedBox(height: 14),
               Container(
@@ -1251,6 +1265,8 @@ class _StatusPageState extends State<StatusPage> with TickerProviderStateMixin {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${i['nama']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    if (teksOpsiItem(i).isNotEmpty)
+                      Text(teksOpsiItem(i), style: const TextStyle(fontSize: 12, color: Warna.laut)),
                     if ((i['catatan'] as String?)?.isNotEmpty == true)
                       Text('${i['catatan']}', style: const TextStyle(fontSize: 12, color: Warna.redup)),
                   ]),

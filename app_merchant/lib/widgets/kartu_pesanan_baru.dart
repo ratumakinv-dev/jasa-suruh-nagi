@@ -71,6 +71,13 @@ class KartuPesananBaru extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Warna.navy, letterSpacing: .5)),
                     Text('#${p.kode}', textAlign: TextAlign.center, style: const TextStyle(color: Warna.redup)),
+                    if (p.ambilSendiri || p.alatMakan) ...[
+                      const SizedBox(height: 8),
+                      Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 4, children: [
+                        if (p.ambilSendiri) const Lencana('AMBIL SENDIRI · tanpa kurir', hijauTua),
+                        if (p.alatMakan) const Lencana('Minta alat makan', Warna.laut),
+                      ]),
+                    ],
                     const SizedBox(height: 14),
                     const Divider(height: 1, color: Warna.garis),
                     const SizedBox(height: 10),
@@ -98,7 +105,8 @@ class KartuPesananBaru extends StatelessWidget {
                     for (final i in p.items.take(6))
                       Padding(
                         padding: const EdgeInsets.only(bottom: 4),
-                        child: Text('•  ${i.jumlah}x ${i.nama}${(i.catatan ?? '').isEmpty ? '' : ' (${i.catatan})'}',
+                        child: Text('•  ${i.jumlah}x ${i.nama}${(i.opsi ?? '').isEmpty ? '' : ' — ${i.opsi}'}'
+                            '${(i.catatan ?? '').isEmpty ? '' : ' (${i.catatan})'}',
                             style: const TextStyle(color: Warna.teks, fontSize: 14.5)),
                       ),
                     if (p.items.length > 6)
